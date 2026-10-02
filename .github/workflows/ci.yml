@@ -1,0 +1,89 @@
+name: CI
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  repository:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check tracked source boundaries
+        run: python scripts/repository_guard.py
+
+  test:
+    needs: repository
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          npm ci
+
+      - name: Quality gate
+        run: powershell -ExecutionPolicy Bypass -File scripts\quality.ps1 -SkipSlow
+
+      - name: Build and verify wheel outside the checkout
+        shell: pwsh
+        run: |
+          $wheelDir = Join-Path $env:RUNNER_TEMP "wheel-output"
+          python -m pip wheel --no-deps --wheel-dir $wheelDir .
+          if ($LASTEXITCODE -ne 0) { throw "Wheel build failed" }
+          $wheels = @(Get-ChildItem -LiteralPath $wheelDir -Filter *.whl)
+          if ($wheels.Count -ne 1) { throw "Expected exactly one application wheel" }
+          python scripts/check_wheel.py $wheels[0].FullName
+          if ($LASTEXITCODE -ne 0) { throw "Wheel contents failed verification" }
+          $smokeRoot = Join-Path $env:RUNNER_TEMP "wheel-smoke"
+          python -m venv --system-site-packages $smokeRoot
+          if ($LASTEXITCODE -ne 0) { throw "Wheel smoke environment failed" }
+          $smokePython = Join-Path $smokeRoot "Scripts/python.exe"
+          & $smokePython -m pip install --no-deps --force-reinstall $wheels[0].FullName
+          if ($LASTEXITCODE -ne 0) { throw "Wheel install failed" }
+          Push-Location $env:RUNNER_TEMP
+          try {
+            & $smokePython -I -c "import pathlib, sys, tof_sims_studio; assert pathlib.Path(tof_sims_studio.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve()), tof_sims_studio.__file__"
+            if ($LASTEXITCODE -ne 0) { throw "Wheel imported from the wrong installation" }
+            & $smokePython -I -m tof_sims_studio --help
+            if ($LASTEXITCODE -ne 0) { throw "Installed wheel CLI smoke failed" }
+          } finally { Pop-Location }
+
+      - name: Web integration with generated fixtures
+        run: powershell -ExecutionPolicy Bypass -File scripts\test_web.ps1 -StartServer -SkipUnit
+
+      - name: Upload Web evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-regression-evidence
+          path: .validation/web_e2e
+          if-no-files-found: ignore
+

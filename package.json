@@ -1,0 +1,13 @@
+{
+  "name": "tof-sims-studio-web-checks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test:web:unit": "node --experimental-vm-modules --test tests/web_unit/*.test.mjs",
+    "test:web:e2e": "node scripts/web_e2e/run.mjs",
+    "test:web:fixtures": "node scripts/web_e2e/fixtures.mjs"
+  },
+  "devDependencies": { "playwright-core": "1.62.1" }
+}

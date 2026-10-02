@@ -1,0 +1,12 @@
+{
+  "name": "TOF-SIMS Studio",
+  "short_name": "TOF-SIMS",
+  "description": "Local PHI RAW TOF-SIMS analysis workbench",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eef4fb",
+  "theme_color": "#eef4fb",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }
+  ]
+}

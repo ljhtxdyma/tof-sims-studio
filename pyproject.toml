@@ -1,0 +1,84 @@
+[build-system]
+requires = ["setuptools>=70", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tof-sims-studio"
+version = "0.1.0"
+description = "Automated PHI RAW TOF-SIMS analysis workbench"
+authors = [{ name = "苏州国家实验室/刘嘉辉" }]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "scikit-learn>=1.2",
+    "matplotlib>=3.7",
+    "qtpy>=2.4",
+    "PySide6==6.9.1",
+    "napari>=0.5",
+    "pyteomics>=4.7",
+    "pillow>=10",
+    "h5py>=3.10",
+    "imageio>=2.34",
+    "python-pptx>=0.6.23",
+    "reportlab>=4",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+plugins = [
+    "pyimzML==1.5.5",
+    "pySPM==0.6.3",
+    "matchms==0.33.1",
+    "pyopenms==3.5.0",
+]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+    "httpx>=0.27",
+    "packaging>=23",
+    "tomli>=2; python_version < '3.11'",
+]
+
+[project.scripts]
+tof-sims-studio = "tof_sims_studio.cli:main"
+
+[project.gui-scripts]
+tof-sims-studio-gui = "tof_sims_studio:main"
+
+[tool.setuptools.packages.find]
+include = ["tof_sims_studio*"]
+
+[tool.setuptools.package-data]
+tof_sims_studio = [
+    "resources/tofdr/*.csv",
+    "resources/icons/*.ico",
+    "resources/icons/*.png",
+    "web/*.html",
+    "web/*.ico",
+    "web/*.png",
+    "web/*.webmanifest",
+    "web/css/*.css",
+    "web/js/*.js",
+    "web/js/**/*.js",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]
+markers = [
+    "slow: marks tests that use full reference RAW/ASC files",
+]
+filterwarnings = [
+    "ignore:Pickle, copy, and deepcopy support will be removed from itertools in Python 3.14.:DeprecationWarning",
+    "ignore:CUDA path could not be detected.*:UserWarning",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F"]
+ignore = ["E501"]

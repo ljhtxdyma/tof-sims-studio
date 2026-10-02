@@ -1,0 +1,25 @@
+.calibration-modal { width: min(880px, 96vw); max-height: 92dvh; display: flex; flex-direction: column; }
+.calibration-modal .modal-body { overflow: auto; min-height: 0; }
+.cal-source { font-weight: 600; overflow-wrap: anywhere; margin: 0 0 8px; }
+.cal-explanation { color: var(--text-dim); line-height: 1.6; font-size: 12px; }
+.cal-actions, .cal-footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cal-actions { margin: 12px 0; }
+.cal-footer { padding: 12px 18px; border-top: 1px solid var(--border-solid); }
+.cal-footer-spacer { flex: 1; }
+.cal-import-label { position: relative; overflow: hidden; }
+.cal-import-label input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.cal-table-scroll { overflow-x: auto; width: 100%; }
+.cal-table { width: 100%; border-collapse: collapse; min-width: 480px; font-size: 12px; }
+.cal-table th, .cal-table td { padding: 7px 6px; border-bottom: 1px solid var(--border-solid); text-align: left; }
+.cal-table th { white-space: nowrap; color: var(--text-dim); }
+.cal-table input { box-sizing: border-box; width: 100%; min-width: 105px; padding: 7px; border: 1px solid var(--border-solid); border-radius: 5px; background: var(--bg1); color: var(--text); font: inherit; }
+.cal-table td:first-child { width: 25%; }
+.cal-table td:last-child { width: 30px; }
+.cal-status { padding: 10px 0; min-height: 20px; font-size: 12px; overflow-wrap: anywhere; }
+.cal-error { color: var(--danger); }
+.cal-warning { background: #fff6dc; padding: 9px; border-radius: 5px; font-size: 12px; line-height: 1.5; }
+.cal-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cal-metrics div { padding: 12px; border: 1px solid var(--border-solid); border-radius: 7px; }
+.cal-metrics span { display: block; color: var(--text-dim); font-size: 11px; margin-bottom: 6px; }
+.cal-metrics strong { font-size: 15px; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .cal-metrics { grid-template-columns: 1fr; } .cal-footer-spacer { display: none; } .cal-footer { padding: 10px; } }

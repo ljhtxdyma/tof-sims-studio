@@ -1,0 +1,111 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+*.whl
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Testing
+.pytest_cache/
+.ruff_cache/
+.validation/
+.logs/
+.coverage
+htmlcov/
+.mypy_cache/
+node_modules/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment
+.env
+.env.*
+
+# PHI TOF-DR vendor software (not part of source code)
+phi_tofdr/
+Examples/
+
+# Protected local assets: only the explicit maintenance/method documents travel with Git.
+/reference/*
+!/reference/README.md
+/reference_exports/*
+!/reference_exports/README.md
+/cross-section/*
+!/cross-section/CROSS_SECTION_METHOD.md
+!/cross-section/phi_cross_section_reference.py
+!/cross-section/测试预期.txt
+
+# Measurement files belong to local data storage, even outside Examples/.
+*.[rR][aA][wW]
+*.[iI][bB][dD]
+*.[iI][mM][zZ][mM][lL]
+
+# Local exports and credentials (never needed by a source checkout).
+/output/
+/outputs/
+/reports/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Generated RAW files (crop outputs, regenerable)
+*_cropped*.raw
+*_cropped*/
+Examples/roi_preview/
+
+# Temporary XPU/Torch debugging scripts
+_check_*.bat
+_test_*.bat
+_test_*.py
+_xpu_*.bat
+_xpu_*.py
+
+# Serena AI assistant cache
+.serena/
+
+# OS files
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Claude Code
+.claude/
+_deck/
+
+# Agent file-bridge + diagnostic scratch (local dev mechanism, not source)
+bridge/
+jobscripts/
+
+# Build / diagnostic artifacts
+ppt_build_error.txt
+*.log
+_audit/
+
+# Local presentation decks (not project source)
+/ppt/
+
+# CLI analysis output folders
+.analysis*/
+
+# Office temporary lock files
+~$*
+
+# Older reference projects (kept locally, versioned separately)
+ToF_SIMS_Viewer/
+tof-apt/
