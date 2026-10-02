@@ -14,18 +14,28 @@ ignored/hidden entries; a directory map is not a substitute for that snapshot.
 The maintained checkout contains application code, tests, tools, documentation,
 the standalone RAW header viewer, and three explicit cross-section method/reference
 files. Local measurements, vendor installations and generated evidence remain at
-their existing paths, outside the current Git tree. Historical commits still retain
-previously tracked assets; ignoring a path does not remove it from history.
+their existing paths, outside the current Git tree. The private collaboration
+repository is [ljhtxdyma/tof-sims-studio](https://github.com/ljhtxdyma/tof-sims-studio);
+clone its `main` branch and start new topic branches from `origin/main`.
+
+The first published snapshot has the same file tree as the reviewed local
+maintenance snapshot, but descends from the remote README seed instead of the
+old asset-bearing history. That old history remains local under
+`codex/local-main-before-github`, `codex/repository-maintenance`, and
+`baseline/2026-10-02`. Do not merge those refs into the new `main`, push all
+branches/tags, or treat the private source repository as a data backup.
 
 - `.gitignore`: local data, vendor assets, environments and generated-output boundaries.
 - `.gitattributes` / `.editorconfig`: source line endings, binary preservation and editing defaults.
 - `scripts/repository_guard.py`: read-only checks of actual Git index blobs; `--staged` checks changed candidates before a commit.
 - `.github/pull_request_template.md` / `.github/ISSUE_TEMPLATE/`: review evidence and reproducible issue reports.
-- `.github/workflows/ci.yml`: repository guard, quality, packaging and synthetic browser checks when run on a configured GitHub repository.
+- `.github/workflows/ci.yml`: repository guard, quality, packaging and synthetic browser checks; actual GitHub run results belong in `docs/PROJECT_STATUS.md`.
 - [CONTRIBUTING.md](CONTRIBUTING.md): daily branching, staging, review and rollback commands.
 - [docs/MAINTENANCE.md](docs/MAINTENANCE.md): asset backup, history size, clone limits and the inventory procedure.
 
-No remote hosting or open-source license is implied by local Git management.
+Push reviewed topic branches to their same-named remote branches and open a PR
+against `main`. Initial publication does not prove CI success and does not grant
+an open-source license. Local evidence and real data require separate transfer.
 
 ## Web session, calibration and verification modules
 

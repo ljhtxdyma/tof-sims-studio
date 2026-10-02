@@ -21,11 +21,16 @@
 
 ## 持续开发
 
-正式产品在 `tof_sims_studio/`，回归测试在 `tests/`，环境与验收工具在 `scripts/`。本工作区另有真实数据、厂商参考和本地产物；它们保持原位并单独管理，不随普通源码提交混入。现有 `main` 保留，本轮整理使用 `codex/repository-maintenance`；本地提交、备份与验收状态见 [项目状态](docs/PROJECT_STATUS.md)。
+正式产品在 `tof_sims_studio/`，回归测试在 `tests/`，环境与验收工具在 `scripts/`。持续开发使用 GitHub 私有仓库 [ljhtxdyma/tof-sims-studio](https://github.com/ljhtxdyma/tof-sims-studio)，以 `origin/main` 为协作基线；上传、备份与实际 CI 结果见 [项目状态](docs/PROJECT_STATUS.md)。有仓库访问权限的开发者可在新目录克隆：
 
-开始开发先检查 `git status --short --branch`，从已审阅的基线建立主题分支；提交前运行 `python scripts/repository_guard.py`，只暂存明确路径，再运行 `python scripts/repository_guard.py --staged` 并审阅 `git diff --cached`。科学和交互行为仍需完成对应质量门禁，完整步骤见 [贡献指南](CONTRIBUTING.md)。
+```powershell
+git clone --branch main --single-branch https://github.com/ljhtxdyma/tof-sims-studio.git tof-sims-studio
+cd tof-sims-studio
+```
 
-项目当前按本地 Git 仓库管理，未配置远程；`.github/` 中保留后续协作使用的检查配置与模板。克隆只能恢复已纳入版本管理的代码和历史，真实 RAW 与本地验证证据需独立备份和恢复。停止跟踪旧资产不会缩小已有历史，也不会删除本机原文件。
+开始开发先检查 `git status --short --branch`，更新 `origin/main` 后建立主题分支；提交前运行 `python scripts/repository_guard.py`，只暂存明确路径，再运行 `python scripts/repository_guard.py --staged` 并审阅 `git diff --cached`。主题分支推送到同名远端分支，通过 PR 审阅后合入 `main`；科学和交互行为仍需完成对应质量门禁，步骤见 [贡献指南](CONTRIBUTING.md)。首次上传不等于 CI 已通过。
+
+真实数据、厂商参考和本地产物保持原位，需独立备份和恢复。GitHub 的新增历史只纳入维护源码；首次发布快照与本地整理快照的文件树相同，父提交历史不同。旧历史及其大型对象仍在本机，以 `codex/local-main-before-github`、`codex/repository-maintenance` 和 `baseline/2026-10-02` 保留，不能合入新 `main` 或用 `--all` / `--tags` 推送。详见 [维护指南](docs/MAINTENANCE.md)。
 
 ## 能力概览
 

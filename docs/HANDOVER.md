@@ -3,7 +3,8 @@
 面向下一位接手者（人类或 AI agent）。先读根目录 `AGENTS.md`、[目录地图](../PROJECT_INDEX.md) 和本文；按模块继续阅读，避免重新索引整个混合工作区。
 
 - **当前结果与未解决问题**：[PROJECT_STATUS.md](PROJECT_STATUS.md) 是唯一动态记录。最新 Git 整理见“文件归属与 Git 管理”；最新产品验收和正式会话见“会话一致性与恢复复核”。历史批次的 PID、测试数和已解决阻断不要作为当前状态。
-- **开发和提交**：[CONTRIBUTING.md](../CONTRIBUTING.md) 规定主题分支、精准暂存、审阅与回滚；[MAINTENANCE.md](MAINTENANCE.md) 规定文件归属、数据备份、依赖和发布。当前基线在 `codex/repository-maintenance`，旧 `main` 保留。切换分支使用 `--no-overwrite-ignore`，查看旧资产版本优先另建检出目录。
+- **开发和提交**：协作入口为 GitHub 私有仓库 [ljhtxdyma/tof-sims-studio](https://github.com/ljhtxdyma/tof-sims-studio)。新开发者从远端 `main` 克隆，后续从 `origin/main` 建立主题分支，推送同名远端分支并创建 PR。[CONTRIBUTING.md](../CONTRIBUTING.md) 规定精准暂存、审阅与回滚；[MAINTENANCE.md](MAINTENANCE.md) 规定文件归属、备份和发布。首次上传不等于 CI 已通过，实际结果查看 PROJECT_STATUS。
+- **历史边界**：首次 GitHub 发布快照与本地整理快照的文件树相同，父提交历史不同；远端只接续 README 初始提交和维护源码，不包含本机旧 RAW/厂商资产历史。`codex/local-main-before-github`、`codex/repository-maintenance` 和 `baseline/2026-10-02` 仅在本地保留，不得合入新 `main` 或用 `--all` / `--tags` 批量推送。切换分支使用 `--no-overwrite-ignore`，查看旧资产版本优先另建检出目录。
 - **产品和科学边界**：[ARCHITECTURE.md](ARCHITECTURE.md) 规定模块依赖；[WORKFLOW.md](WORKFLOW.md) 说明当前操作；[OPEN_SOURCE_ECOSYSTEM.md](OPEN_SOURCE_ECOSYSTEM.md) 记录开源采用证据。008 Al 全周期二维积分、深度滚轮及三维参数反馈的现行口径以这些文档和 PROJECT_STATUS 为准，不沿用早期限制。
 - **验收证据**：逐轮结果、失败历史、范围和证据路径集中在 PROJECT_STATUS；不要根据目录名中的 `final` 或 `delivery` 推定成功。本地 `.validation/` 不随 Git 克隆转移，需要单独交接。研究人员与交互验收方法分别见 [RESEARCHER_ACCEPTANCE_20260926.md](RESEARCHER_ACCEPTANCE_20260926.md) 和 [INTERACTION_ACCEPTANCE_20260926.md](INTERACTION_ACCEPTANCE_20260926.md)。
 

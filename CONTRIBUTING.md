@@ -73,14 +73,15 @@ TOF-DR 官方安装位于项目外部时可通过 `TOF_DR_HOME`/`TOFDR_HOME` 指
 
 ## Review and Branching
 
-本仓库先按本地 Git 项目维护。现有 `main` 保留；本次整理在 `codex/repository-maintenance` 上建立可追溯的本地快照，提交及验证结果见 [PROJECT_STATUS.md](docs/PROJECT_STATUS.md)。本地提交不等于已发布，也不等于已经合入 `main`。当前未配置远程，不声称已经托管到 GitHub 或远程 CI 已通过。
+协作仓库为 GitHub 私有仓库 [ljhtxdyma/tof-sims-studio](https://github.com/ljhtxdyma/tof-sims-studio)，远程名为 `origin`，后续开发基于 `origin/main`。首次发布使用与本地整理快照相同的文件树，保留远端 README 初始提交为父提交，不把旧资产历史带入远端。上传与实际 CI 状态见 [PROJECT_STATUS.md](docs/PROJECT_STATUS.md)；有提交或工作流配置不等于 CI 已通过。
 
-日常开发从已审阅的基线建立主题分支，AI 辅助分支使用 `codex/` 前缀。一个分支处理一个有界问题，一个提交表达一个可审阅的逻辑变更。开始前检查分支和已有修改；多人或代理并行时约定文件归属，不回滚其他人的工作。
+日常开发先确认已有工作已经妥善提交或独立保存，再更新远端引用，从已审阅的 `origin/main` 建立主题分支。AI 辅助分支使用 `codex/` 前缀。一个分支处理一个有界问题，一个提交表达一个可审阅的逻辑变更；多人或代理并行时约定文件归属，不回滚其他人的工作。
 
 ```powershell
 git status --short --branch
-git log -5 --oneline
-git switch --no-overwrite-ignore -c codex/short-topic
+git fetch origin
+git log -5 --oneline origin/main
+git switch --no-overwrite-ignore --no-track -c codex/short-topic origin/main
 ```
 
 提交前先按上面的验证矩阵完成适用检查，再审阅工作区与暂存区。以下文件名仅是一次成像修改的例子，应替换为实际属于本次任务的文件；不要盲目使用 `git add .` 或 `git add -A`。
@@ -98,13 +99,21 @@ git commit -m "fix(images): explain image retry state"
 git status --short --branch
 ```
 
-提交说明应回答问题、行为改变和验证结果；科学逻辑变更还需说明结果口径、适用输入和剩余不确定性。`repository_guard.py` 默认检查索引中全部已跟踪文件，`--staged` 检查本次暂存的新增、修改与重命名目标，并检测与完整索引的大小写冲突。两者均读取索引内容，不能代替暂存前的工作区审阅；它们也不替代质量测试、完整秘密扫描或许可审查。复用现有 [PR 模板](.github/pull_request_template.md) 保存这些信息；本地开发同样可以用该结构记录审阅，不需要先配置远程。
+提交说明应回答问题、行为改变和验证结果；科学逻辑变更还需说明结果口径、适用输入和剩余不确定性。`repository_guard.py` 默认检查索引中全部已跟踪文件，`--staged` 检查本次暂存的新增、修改与重命名目标，并检测与完整索引的大小写冲突。两者均读取索引内容，不能代替暂存前的工作区审阅；它们也不替代质量测试、完整秘密扫描或许可审查。复用现有 [PR 模板](.github/pull_request_template.md) 保存这些信息。
 
-后续主题分支从当前已整理的基线建立。旧`main`及部分历史分支仍跟踪本地资产；切换分支时使用`--no-overwrite-ignore`保护现在已忽略的文件，遇到冲突不要强制覆盖。需要检查整理前版本时，优先在另一个新目录检出，避免把旧数据版本写回当前样品目录。
+验证与本地差异审阅完成后，只推送本次主题分支到同名远端分支，在 GitHub 创建以 `main` 为目标的 PR。下面名称须替换为本次实际分支：
+
+```powershell
+git push --set-upstream origin codex/short-topic
+```
+
+PR 中记录适用检查、实际结果、科学口径影响、证据位置和未运行项；审阅通过并核对 CI 后再合并。合并后可在干净工作区切回本地 `main`，使用 `git pull --ff-only origin main` 更新；若无法快进，先检查分叉原因，不强制覆盖。
+
+旧 `main` 以 `codex/local-main-before-github` 在本地保留；`codex/repository-maintenance` 和 `baseline/2026-10-02` 也仅供本地历史追溯。这些引用包含旧资产历史，禁止合入新 `main`，不要使用 `git push --all` 或 `git push --tags`。旧分支仍可能跟踪现在已忽略的数据；切换分支使用 `--no-overwrite-ignore`，遇到冲突不要强制覆盖。查看旧版本优先另建检出目录，避免把旧数据写回当前样品目录。
 
 对已提交的错误，优先用 `git show <commit>` 检查影响，再用 `git revert <commit>` 生成反向提交并重新验证；冲突未解决时可用 `git revert --abort` 返回操作前状态。不要用 `git reset --hard`、blanket `git clean`、强制推送或改写历史来代替可审阅的修复。涉及数据文件的回滚不能依赖代码提交，恢复边界见 [维护指南](docs/MAINTENANCE.md)。
 
-合并前确认差异只包含预期文件，适用门禁通过并记录证据；在干净工作区中把审阅后的主题分支合入目标分支。只有明确要求远程托管或推送时才配置并使用远程；已有 `.github/workflows/ci.yml` 是可执行配置，不是已运行成功的证明。不擅自添加开源许可证或改变发布范围。
+合并前确认差异只包含预期文件，适用门禁通过并记录证据。已有 `.github/workflows/ci.yml` 是可执行配置，实际执行状态以对应 GitHub run 和 PROJECT_STATUS 为准。私有托管不改变代码或参考资产的许可，不擅自添加开源许可证、公开仓库或扩大上传范围。
 
 ## Release Checklist
 
