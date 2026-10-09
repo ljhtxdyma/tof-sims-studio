@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { apiGet, canvasHasPixels, screenshot, selectView, waitForApi } from './helpers.mjs';
+import { apiGet, canvasHasPixels, screenshot, selectView, waitForApi, waitForQuiescentDataset } from './helpers.mjs';
 
 async function imageSettled(page, timeout) {
   await page.waitForFunction(() => Boolean(document.querySelector('.img-label')?.textContent.trim())
@@ -415,6 +415,11 @@ async function submitQuickWindow(page, config, mass, half) {
 export async function verifyQuickHalfRetention(context) {
   const { page, config, check } = context;
   await check('accepted quick depth half-width survives a real remount and controls the next exact integration window', async () => {
+    // A late post-annotation dataset republication remounts this view and
+    // resets the quick inputs mid-check on slow runners (observed posting the
+    // default half-width instead of the filled one); start only once the
+    // dataset generation is stable.
+    await waitForQuiescentDataset(page, config);
     await selectView(page, 'profiles');
     const originalHalf = await page.locator('.quick-half').inputValue();
     assert.equal(Number(originalHalf), .25, 'a new dataset starts with the valid default half-width');
