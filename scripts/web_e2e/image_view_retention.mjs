@@ -395,6 +395,19 @@ async function submitQuickWindow(page, config, mass, half) {
     });
     throw new Error(`depth curve ${JSON.stringify(windows[0])} never reached the store; store has ${JSON.stringify(storeCurves)}`);
   }
+  if (!displayed || !displayed.payload) {
+    const storeDump = await page.evaluate(async () => {
+      const { store } = await import('/js/store.js');
+      return (store.depthSummary?.curves || []).map((curve) => ({
+        label: curve.label,
+        window: curve.window,
+        keys: Object.keys(curve),
+      }));
+    });
+    throw new Error(
+      `depth curve ${JSON.stringify(windows[0])} resolved to ${JSON.stringify(displayed).slice(0, 300)}; ` +
+      `store curves: ${JSON.stringify(storeDump).slice(0, 800)}`);
+  }
   assert.deepEqual(displayed.payload.intensity, payload.curves[windows[0].label].map((value) => value - (payload.display_offset || 0)));
   return { windows, payload, displayed };
 }
