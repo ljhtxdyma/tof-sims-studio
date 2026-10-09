@@ -117,8 +117,10 @@ export async function calibration(context) {
     await page.locator('.peak-edit-save').click();
     await page.locator('.peak-edit-form').waitFor({ state: 'hidden' });
     const edited = await apiGet(page, '/api/peaks');
-    const audit = await apiGet(page, '/api/peaks/edit-state');
-    assert.ok(audit.can_undo && audit.audit_count > 0);
+    // The form hides before the edit request necessarily reached the server;
+    // wait for the audit to actually reflect it instead of racing a slow machine.
+    const audit = await waitForApi(page, '/api/peaks/edit-state',
+      value => value.can_undo && value.audit_count > 0, config.timeout);
     await selectView(page, 'spectrum');
     await page.locator('#btn-calibration').click();
     await page.waitForFunction(() => document.querySelector('[data-cal-preview]')?.disabled === false);
