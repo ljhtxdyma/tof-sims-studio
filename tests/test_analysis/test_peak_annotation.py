@@ -123,6 +123,11 @@ def test_tofdr_isotope_table_supports_gallium_pattern():
 
 
 def test_tofdr_learning_assets_are_parsed_as_metadata_not_inference():
+    if learning_asset_summary()["status"] == "missing":
+        pytest.skip(
+            "TOF-DR Learning assets are optional vendor data with no packaged "
+            "fallback; this evidence requires the vendor database"
+        )
     windows = load_mass_feature_windows()
     models = load_model_inventory()
     summary = learning_asset_summary()
