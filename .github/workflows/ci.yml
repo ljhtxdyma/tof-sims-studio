@@ -34,6 +34,11 @@ jobs:
     timeout-minutes: 90
     env:
       QT_QPA_PLATFORM: offscreen
+      # Verbose progress puts each test name in the log, and the builtin
+      # faulthandler dumps every thread's stack after 3 minutes of silence —
+      # together they pinpoint a runner-only hang that does not reproduce
+      # locally (the previous run went silent at 81% with no diagnostics).
+      PYTEST_ADDOPTS: "-v --faulthandler-timeout=180"
     steps:
       - uses: actions/checkout@v4
 
