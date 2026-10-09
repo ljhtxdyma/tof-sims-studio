@@ -1,9 +1,22 @@
 """Integration tests for UI components together."""
 
+import os
+
+import pytest
+
 from tof_sims_studio.ui.main_window import MainWindow
+
+# These assertions dereference the shared napari canvas, which requires a real
+# OpenGL context; the offscreen platform cannot create one and MainWindow
+# degrades to the no-viewer path there. Native window runs provide evidence.
+requires_window_gl = pytest.mark.skipif(
+    os.environ.get("QT_QPA_PLATFORM", "").lower() == "offscreen",
+    reason="asserts napari canvas layers; offscreen has no OpenGL context",
+)
 
 
 class TestUIIntegration:
+    @requires_window_gl
     def test_window_components_connected(self):
         """All components should be accessible from main window."""
         window = MainWindow()
@@ -31,6 +44,7 @@ class TestUIIntegration:
         assert dict(import_record.results)["Mass bins"] == 100
         assert dict(import_record.provenance)["Parser"] == "PHI RAW reader"
 
+    @requires_window_gl
     def test_tic_image_displayed_after_load(self, sample_raw_small):
         """TIC image should be in napari canvas after load."""
         window = MainWindow()

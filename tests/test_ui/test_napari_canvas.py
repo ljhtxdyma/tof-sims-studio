@@ -1,9 +1,20 @@
 """Tests for napari canvas widget."""
 
+import os
+
 import numpy as np
 import pytest
 
 from tof_sims_studio.ui.napari_canvas import NapariCanvas
+
+# napari's QtViewer needs a real OpenGL context; the offscreen platform has
+# none (its QOpenGLWidget cannot create a context), so every test here fails
+# at canvas construction. Native window sessions (QT_QPA_PLATFORM=windows)
+# provide the GPU rendering evidence for this module.
+pytestmark = pytest.mark.skipif(
+    os.environ.get("QT_QPA_PLATFORM", "").lower() == "offscreen",
+    reason="napari canvas requires an OpenGL context; offscreen runs cannot produce rendering evidence",
+)
 
 
 class TestNapariCanvas:

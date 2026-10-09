@@ -38,6 +38,7 @@ dev = [
     "ruff>=0.8",
     "httpx>=0.27",
     "packaging>=23",
+    "pymupdf>=1.24",
     "tomli>=2; python_version < '3.11'",
 ]
 

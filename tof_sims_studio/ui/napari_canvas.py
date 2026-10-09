@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from qtpy.QtCore import Signal
-from qtpy.QtWidgets import QWidget, QVBoxLayout
+from qtpy.QtWidgets import QApplication, QWidget, QVBoxLayout
 
 from napari.components import ViewerModel
 from napari.qt import QtViewer
@@ -24,6 +24,9 @@ class NapariCanvas(QWidget):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
+        # Assigned before anything can fail: close() must stay callable on a
+        # canvas whose viewer construction aborted (e.g. no OpenGL context).
+        self._qt_viewer: QtViewer | None = None
         self._viewer = ViewerModel()
         # Orientation gizmo + scale bar so users can read axis directions in 3D and
         # gauge feature sizes (learned from ToF_SIMS_Viewer's AxesIndicator).
@@ -31,7 +34,11 @@ class NapariCanvas(QWidget):
         self._viewer.axes.colored = True
         self._viewer.axes.labels = True
         self._viewer.scale_bar.visible = True
-        self._qt_viewer = QtViewer(self._viewer)
+        try:
+            self._qt_viewer = QtViewer(self._viewer)
+        except Exception:
+            self._dispose_aborted_qt_viewers()
+            raise
         # Light canvas matching the app's light instrument theme; black hides
         # dim structure both on screen and in exported report figures.
         try:
@@ -365,23 +372,46 @@ class NapariCanvas(QWidget):
             if original_zoom is not None:
                 camera.zoom = original_zoom
 
+    def _dispose_aborted_qt_viewers(self) -> None:
+        """Neutralize half-constructed QtViewer widgets left by a failed init.
+
+        napari's QtViewer registers as a top-level widget before finishing
+        __init__. When its canvas creation fails (e.g. offscreen platform
+        without OpenGL), the leftover widget has no ``canvas``/``dims`` and
+        its own closeEvent crashes with AttributeError the next time anyone
+        closes top-level widgets (app shutdown, dialog teardown). Reparenting
+        to this never-shown canvas removes it from the top-level list at once;
+        deleteLater then drops it without invoking closeEvent.
+        """
+        app = QApplication.instance()
+        if app is None:
+            return
+        for widget in app.topLevelWidgets():
+            if isinstance(widget, QtViewer) and not hasattr(widget, "canvas"):
+                try:
+                    widget.setParent(self)
+                except RuntimeError:
+                    pass
+                widget.deleteLater()
+
     def close(self) -> None:
         """Clean up napari viewer resources."""
-        dims = getattr(self._qt_viewer, "dims", None)
-        animation_thread = getattr(dims, "_animation_thread", None)
-        if dims is not None:
-            try:
-                dims.stop()
-            except RuntimeError:
-                pass
-        if animation_thread is not None:
-            try:
-                if animation_thread.isRunning():
-                    animation_thread.quit()
-                    animation_thread.wait(1500)
-            except RuntimeError:
-                pass
-        self._qt_viewer.close()
+        if self._qt_viewer is not None:
+            dims = getattr(self._qt_viewer, "dims", None)
+            animation_thread = getattr(dims, "_animation_thread", None)
+            if dims is not None:
+                try:
+                    dims.stop()
+                except RuntimeError:
+                    pass
+            if animation_thread is not None:
+                try:
+                    if animation_thread.isRunning():
+                        animation_thread.quit()
+                        animation_thread.wait(1500)
+                except RuntimeError:
+                    pass
+            self._qt_viewer.close()
         self._viewer.layers.clear()
         super().close()
 

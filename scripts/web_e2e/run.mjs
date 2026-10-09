@@ -55,6 +55,10 @@ try {
   context = await browser.newContext({ baseURL: config.baseURL, viewport: { width: 1440, height: 900 } });
   await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
   const page = await context.newPage();
+  if (process.env.TOF_WEB_CPU_THROTTLE) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.TOF_WEB_CPU_THROTTLE) });
+  }
   page.setDefaultTimeout(15000);
   page.on('pageerror', (error) => pageErrors.push({ case: currentCase, message: error.message }));
   page.on('requestfailed', (request) => networkFailures.push({ case: currentCase, url: request.url(), error: request.failure()?.errorText }));

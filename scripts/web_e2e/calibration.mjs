@@ -128,9 +128,28 @@ export async function calibration(context) {
     await page.locator('.calibration-modal').waitFor({ state: 'hidden', timeout: config.timeout });
     await waitForApi(page, '/api/peaks', value => value.calibration?.source === 'manual', config.timeout);
     await page.waitForFunction(() => document.querySelector('#btn-calibration')?.disabled === false);
-    await page.locator('#btn-calibration').click();
-    await page.waitForFunction(() => document.querySelector('[data-cal-reset]')?.disabled === false);
-    await page.locator('[data-cal-reset]').click();
+    // The dialog closes itself when a dataset republication moves datasetRevision
+    // (stale-dialog protection). After Apply, the re-detected annotation can
+    // republish the dataset late on slow machines — after this reopen — and the
+    // auto-close then detaches the Restore button mid-click. Reopen and retry
+    // within bounds; every attempt still clicks the real, enabled button.
+    let restoreClicked = false;
+    for (let attempt = 0; attempt < 5 && !restoreClicked; attempt++) {
+      await page.locator('#btn-calibration').click();
+      await page.locator('.calibration-modal').waitFor({ state: 'visible', timeout: config.timeout });
+      const resetEnabled = await page.waitForFunction(() => {
+        const button = document.querySelector('[data-cal-reset]');
+        return !!button && button.disabled === false;
+      }, null, { timeout: config.timeout }).then(() => true).catch(() => false);
+      if (!resetEnabled) continue;
+      try {
+        await page.locator('[data-cal-reset]').click({ timeout: 10000 });
+        restoreClicked = true;
+      } catch {
+        // Dialog auto-closed mid-click (late dataset publication); reopen above.
+      }
+    }
+    assert.ok(restoreClicked, 'restore click survived late dataset republications');
     await page.locator('.calibration-modal').waitFor({ state: 'hidden', timeout: config.timeout });
     const restored = await waitForApi(page, '/api/peaks',
       value => value.generation > edited.generation && value.calibration?.source !== 'manual', config.timeout);

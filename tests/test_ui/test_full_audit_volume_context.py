@@ -1,4 +1,5 @@
 """Regression evidence for separate RAW/volume provenance and readable labels."""
+import os
 from types import SimpleNamespace
 
 import numpy as np
@@ -9,6 +10,13 @@ from tof_sims_studio.core.data_model import DatasetMetadata, SpectrumDataset
 from tof_sims_studio.core.operation_record import OperationRecord
 from tof_sims_studio.ui.main_window import MainWindow
 from tof_sims_studio.ui.napari_canvas import NapariCanvas
+
+# Building a live NapariCanvas needs a real OpenGL context; offscreen cannot
+# create one (native window runs provide the rendering evidence).
+requires_window_gl = pytest.mark.skipif(
+    os.environ.get("QT_QPA_PLATFORM", "").lower() == "offscreen",
+    reason="builds a live napari canvas; offscreen has no OpenGL context",
+)
 
 
 @pytest.fixture
@@ -103,6 +111,7 @@ def test_depth_curve_end_label_fits_native_figure_without_changing_counts(window
     np.testing.assert_array_equal(panel.ax.lines[-1].get_ydata(), counts)
 
 
+@requires_window_gl
 def test_orientation_labels_recover_after_scene_dpi_update(qapp):
     canvas = NapariCanvas()
     canvas.setAttribute(Qt.WA_ShowWithoutActivating, True)

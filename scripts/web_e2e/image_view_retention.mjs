@@ -378,10 +378,36 @@ async function submitQuickWindow(page, config, mass, half) {
   }, [windows[0].lo, windows[0].hi], { timeout: config.timeout });
   const payload = await apiGet(page, '/api/depth/window-curves');
   assert.deepEqual(payload.windows[windows[0].label], [windows[0].lo, windows[0].hi]);
-  const displayed = await page.evaluate(async (label) => {
-    const { store } = await import('/js/store.js');
-    return store.depthSummary.curves.find((curve) => curve.label === label);
-  }, windows[0].label);
+  // Wait for the exact curve this submission posted instead of reading the
+  // store immediately: the bounds-based wait above can be satisfied by an
+  // unrelated curve on slow machines, and quickLabel() derives the window
+  // label from annotation state that may still be settling after load.
+  let displayed;
+  try {
+    displayed = await page.waitForFunction(async (label) => {
+      const { store } = await import('/js/store.js');
+      return store.depthSummary?.curves.find((curve) => curve.label === label) ?? false;
+    }, windows[0].label, { timeout: config.timeout }).then((handle) => handle.jsonValue());
+  } catch {
+    const storeCurves = await page.evaluate(async () => {
+      const { store } = await import('/js/store.js');
+      return (store.depthSummary?.curves || []).map((curve) => ({ label: curve.label, window: curve.window }));
+    });
+    throw new Error(`depth curve ${JSON.stringify(windows[0])} never reached the store; store has ${JSON.stringify(storeCurves)}`);
+  }
+  if (!displayed || !displayed.payload) {
+    const storeDump = await page.evaluate(async () => {
+      const { store } = await import('/js/store.js');
+      return (store.depthSummary?.curves || []).map((curve) => ({
+        label: curve.label,
+        window: curve.window,
+        keys: Object.keys(curve),
+      }));
+    });
+    throw new Error(
+      `depth curve ${JSON.stringify(windows[0])} resolved to ${JSON.stringify(displayed).slice(0, 300)}; ` +
+      `store curves: ${JSON.stringify(storeDump).slice(0, 800)}`);
+  }
   assert.deepEqual(displayed.payload.intensity, payload.curves[windows[0].label].map((value) => value - (payload.display_offset || 0)));
   return { windows, payload, displayed };
 }

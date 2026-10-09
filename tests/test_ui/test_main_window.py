@@ -1115,16 +1115,35 @@ class TestMainWindow:
         assert window._status_bar.currentMessage() == window._tr("Load a dataset first.")
 
     def test_compound_id_handler_forwards_matches(self, monkeypatch):
+        from types import SimpleNamespace
+
+        from tof_sims_studio.core.annotation import tofdr_reference, tools
+
         window = MainWindow()
         window._spec_mass_axis = np.linspace(2.0, 150.0, 50)
         window._spec_intensity = np.zeros(50)
         window._spec_polarity = "Positive"
+        # The reference-library state is machine-dependent (the vendor database
+        # lives outside the repository), and the unavailable branch pops a modal
+        # QMessageBox that nothing dismisses under pytest. Pin both sides of the
+        # handler so this test verifies forwarding, not the local installation.
+        monkeypatch.setattr(
+            tofdr_reference,
+            "reference_library_summary",
+            lambda: {"available": True, "status": "ok"},
+        )
+        match = SimpleNamespace(
+            identifier="C3H6O", score=0.5, matched_peak_count=1, comment=""
+        )
+        monkeypatch.setattr(
+            tools, "compound_id_matches", lambda *args, **kwargs: (match,)
+        )
         captured = {}
         monkeypatch.setattr(
             window, "_show_compound_id_results", lambda matches: captured.update(m=matches)
         )
         window._on_compound_id()
-        assert captured["m"] == ()
+        assert captured["m"] == (match,)
 
     def test_language_menu_switches_core_chrome(self):
         window = MainWindow()

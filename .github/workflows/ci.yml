@@ -17,6 +17,7 @@ on:
 jobs:
   repository:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,8 +29,16 @@ jobs:
   test:
     needs: repository
     runs-on: windows-latest
+    # A wedged test must fail loudly instead of burning the 6-hour job limit
+    # (the first CI run hung ~6h inside the quality gate step).
+    timeout-minutes: 90
     env:
       QT_QPA_PLATFORM: offscreen
+      # tests/conftest.py logs every test id to .validation/test_hang_dump.log
+      # (outside pytest output capture) and dumps all thread stacks after 180s
+      # inside a single test. The previous run went silent at 81% with no way
+      # to tell which test wedged; this leaves both the name and the stack.
+      TOF_SIMS_TEST_HANG_DUMP_SECONDS: "180"
     steps:
       - uses: actions/checkout@v4
 
@@ -50,6 +59,10 @@ jobs:
           npm ci
 
       - name: Quality gate
+        # A healthy offscreen run reaches 100% in ~10 minutes on the runner
+        # (the previous run hit 81% in 6); cap the step so a wedged test
+        # produces its log quickly instead of idling to the job timeout.
+        timeout-minutes: 25
         run: powershell -ExecutionPolicy Bypass -File scripts\quality.ps1 -SkipSlow
 
       - name: Build and verify wheel outside the checkout
@@ -79,11 +92,21 @@ jobs:
       - name: Web integration with generated fixtures
         run: powershell -ExecutionPolicy Bypass -File scripts\test_web.ps1 -StartServer -SkipUnit
 
+      - name: Show hang dump (if any)
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path .validation/test_hang_dump.log) {
+            Get-Content .validation/test_hang_dump.log -Tail 80
+          }
+
       - name: Upload Web evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: web-regression-evidence
-          path: .validation/web_e2e
+          path: |
+            .validation/web_e2e
+            .validation/test_hang_dump.log
           if-no-files-found: ignore
 
