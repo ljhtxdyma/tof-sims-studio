@@ -59,6 +59,10 @@ jobs:
           npm ci
 
       - name: Quality gate
+        # A healthy offscreen run reaches 100% in ~10 minutes on the runner
+        # (the previous run hit 81% in 6); cap the step so a wedged test
+        # produces its log quickly instead of idling to the job timeout.
+        timeout-minutes: 25
         run: powershell -ExecutionPolicy Bypass -File scripts\quality.ps1 -SkipSlow
 
       - name: Build and verify wheel outside the checkout
