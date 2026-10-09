@@ -1,8 +1,19 @@
 # Project Status
 
-最后更新：2026-10-02
+最后更新：2026-10-09
 
 本文件是唯一动态项目状态记录。架构和规则以 `ARCHITECTURE.md`、根目录 `AGENTS.md` 与 `CONTRIBUTING.md` 为准。
+
+## CI 离屏质量门修复（2026-10-09）
+
+首次上传后的两次 CI 运行均以取消告终：第一次运行被第二次推送的并发策略取消；第二次运行（37018923730）的质量门步骤在 pytest 进度约 79% 后静默无输出，从 14:22 挂到 20:20 触及 GitHub 六小时作业上限。本轮在本机以与 CI 相同的离屏条件完整复现并修复；修复后的实际远端 CI 结果见本节末尾，不以本地通过冒称远端通过。
+
+- **根因定位**：本机离屏复现（`QT_QPA_PLATFORM=offscreen`、`-m "not slow"`、同提交代码）得到 43 failed / 194 errors，失败块位置与 CI 日志一致。离屏平台无法创建 OpenGL 上下文，`NapariCanvas` 的 `QtViewer` 构造在 vispy 查询 `GL_MAX_TEXTURE_SIZE` 时抛 GLError。两个产品缺陷放大了该失败：构造失败的半初始化 QtViewer 遗留为顶层控件，napari `closeEvent` 访问未赋值的 `self.canvas` 抛 `AttributeError`（194 个 teardown 错误中的 136 个为该签名，其余 34 个来自下一条）；`NapariCanvas.close()` 假定 `_qt_viewer` 属性必然存在。
+- **产品修复**：`ui/napari_canvas.py` 在构造起始即置 `_qt_viewer=None`；`QtViewer` 构造失败时，先把仍缺 `canvas` 属性的孤儿 viewer 重新挂到当前（永不显示的）canvas 名下并 `deleteLater`，再原样重抛异常；`close()` 在 viewer 未建成时跳过 viewer 资源清理仍可安全关闭。新增 `tests/test_ui/test_napari_failure_cleanup.py` 两项聚焦测试以模拟失败锁定上述两条清理行为，离屏与原生窗口两种模式均通过。
+- **GL 证据边界**：断言 napari 渲染结果的 43 项测试（`test_napari_canvas.py` 整模块，及 full-audit 工作流、integration、image-bin-info、volume-context 四文件中的 26 项）在 `QT_QPA_PLATFORM=offscreen` 时自动跳过，与既有“离屏不能作为 GPU 证据”的约定一致（同文件此前已有体内跳过先例）；原生窗口会话全部照常运行，跳过未发生。仅触发降级路径、不断言渲染结果的测试不加跳过，继续在离屏下验证无 viewer 降级行为。
+- **CI 防护**：CI 的 test 作业增加 `timeout-minutes: 90`（repository 作业 10），卡死在 90 分钟内显式失败并保留日志，不再烧满六小时。挂死点本身未在本机复现（本机离屏全量约 10-15 分钟跑完，无挂起）；用 runner 同版本组合 napari 0.9.2 + vispy 0.17 在独立 venv 中离屏构造 QtViewer 仍立即抛 GLError 而非阻塞，版本差异不构成挂死解释。若远端复挂，超时日志将给出精确位置再作定位。
+- **本地验证**：修复前离屏全量为 43 failed / 3050 passed / 194 errors；修复后同参数离屏全量 **3052 passed / 54 skipped / 0 failed / 0 errors**（867.46 秒，跳过数=43 项 GL 门禁+11 项原有，新增 2 项聚焦测试计入通过）。完整原生窗口 `scripts/quality.ps1` exit **0**：归属守卫 530 文件、compileall、Ruff、前端 **639/639**、Python **3134 passed / 7 skipped / 51 warnings**（1279.02 秒；跳过仍为 5 项可选 Torch、2 项 Windows 符号链接权限）。本轮修改共 7 个既有文件加 1 个新测试文件：`ui/napari_canvas.py`、5 个 test_ui 文件、`.github/workflows/ci.yml`、`tests/test_ui/test_napari_failure_cleanup.py`；未改动 RAW 解析、校准或科学管线。
+- **远端结果**：修复分支 `codex/ci-offscreen-gl-gate` 推送后的实际 CI 结果按运行记录于下方，未运行前不预填。
 
 ## GitHub 私有仓库接入（2026-10-02）
 

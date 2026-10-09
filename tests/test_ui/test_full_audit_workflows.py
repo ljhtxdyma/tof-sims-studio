@@ -24,6 +24,14 @@ from tof_sims_studio.ui.analysis_params_dialog import AnalysisParamsDialog
 from tof_sims_studio.ui.main_window import MainWindow
 from tof_sims_studio.ui.mass_calibration_dialog import MassCalibrationDialog
 
+# Workflows that assert rendered napari layers need a real OpenGL context;
+# the offscreen platform cannot create one, so MainWindow degrades to the
+# no-viewer path there. Native window sessions provide the rendering evidence.
+requires_window_gl = pytest.mark.skipif(
+    os.environ.get("QT_QPA_PLATFORM", "").lower() == "offscreen",
+    reason="workflow asserts napari layers; offscreen has no OpenGL context",
+)
+
 
 def _write_evidence(directory, name, payload):
     (directory / f"{name}.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -106,6 +114,7 @@ def test_full_audit_peak_edit_undo_redo_and_spectrum_export(audit_window, audit_
     _write_evidence(audit_dir, "result", {"rows": len(exported), "image_shape": image.shape, "undo_redo": "real PeakEditHistory"})
 
 
+@requires_window_gl
 @pytest.mark.parametrize("cycle", [0, 1])
 def test_full_audit_roi_linescan_and_rgb_follow_selected_cycle(audit_window, audit_dir, monkeypatch, cycle):
     window = audit_window
@@ -180,6 +189,7 @@ def test_full_audit_dead_time_is_record_only(audit_window, monkeypatch, language
     restored.close()
 
 
+@requires_window_gl
 @pytest.mark.parametrize("analysis,action", [("PCA", "pca"), ("KMeans", "kmeans"), ("MCR", "mcr")])
 def test_full_audit_multivariate_real_workers_publish_images(audit_window, audit_dir, monkeypatch, qapp, analysis, action):
     window = audit_window
@@ -208,6 +218,7 @@ def test_full_audit_multivariate_real_workers_publish_images(audit_window, audit
     _write_evidence(audit_dir, "result", {"analysis": analysis, "record": record.to_dict(), "layers": [layer.name for layer in added]})
 
 
+@requires_window_gl
 @pytest.mark.parametrize("action", ["pca", "kmeans", "mcr"])
 @pytest.mark.parametrize("replacement", ["normalize", "filter", "crop", "calibrate"])
 def test_full_audit_multivariate_result_cannot_cross_preprocessing(audit_window, monkeypatch, qapp, action, replacement):
@@ -237,6 +248,7 @@ def test_full_audit_multivariate_result_cannot_cross_preprocessing(audit_window,
                    for record in window.properties_panel.records)
 
 
+@requires_window_gl
 def test_full_audit_selected_mapping_and_overlay_controls(audit_window, qapp):
     window = audit_window
     window._set_peak_list(PeakList())
@@ -367,6 +379,7 @@ def test_full_audit_real_gl_volume_camera_export_turntable(audit_window, audit_d
     _write_evidence(audit_dir, "result", {"platform": qapp.platformName(), "mip_shape": baseline.shape, "frames_written": written, "frames_decoded": len(decoded), "camera_restored": True})
 
 
+@requires_window_gl
 @pytest.mark.parametrize("kind", ["npz", "h5"])
 def test_full_audit_volume_source_channels_projection_and_mesh(audit_window, audit_dir, monkeypatch, qapp, kind):
     window = audit_window
@@ -420,6 +433,7 @@ def test_full_audit_volume_source_channels_projection_and_mesh(audit_window, aud
     _write_evidence(audit_dir, "result", {"source_kind": kind, "channels": 2, "shape": volumes[0].shape, "mesh": result})
 
 
+@requires_window_gl
 def test_full_audit_xz_real_raw_worker(audit_window, audit_dir, monkeypatch, qapp):
     # The dedicated XZ stream uses ADAD frame-advance records and the PHI
     # Mass/Time header convention. Generate that documented format directly.

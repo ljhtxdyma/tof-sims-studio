@@ -17,6 +17,7 @@ on:
 jobs:
   repository:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,6 +29,9 @@ jobs:
   test:
     needs: repository
     runs-on: windows-latest
+    # A wedged test must fail loudly instead of burning the 6-hour job limit
+    # (the first CI run hung ~6h inside the quality gate step).
+    timeout-minutes: 90
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
