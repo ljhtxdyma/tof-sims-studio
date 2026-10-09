@@ -38,6 +38,24 @@ export async function idle(page, timeout) {
   await page.locator('#progress-wrap').waitFor({ state: 'hidden', timeout });
 }
 
+// Annotation (and other post-load work) can republish the dataset one beat
+// after /api/peaks and the CAL chip already look finished. A republication
+// remounts views and resets inputs mid-interaction on slow machines. Wait
+// until the dataset generation is stable across two spaced reads.
+export async function waitForQuiescentDataset(page, config) {
+  const deadline = Date.now() + config.timeout;
+  let last = null;
+  for (;;) {
+    const current = await apiGet(page, '/api/dataset');
+    if (last !== null && current?.generation === last?.generation) return current;
+    last = current;
+    if (Date.now() > deadline) {
+      assert.fail(`/api/dataset generation never stabilized; last=${JSON.stringify(current).slice(0, 200)}`);
+    }
+    await page.waitForTimeout(400);
+  }
+}
+
 export async function openPath(page, path) {
   await page.locator('#btn-open').click();
   await page.locator('.open-path').fill(path);
