@@ -122,7 +122,8 @@ Web 手动校准和 JSON 列表导入导出已实现；当前工作流见 `WORKF
 3. **多样品对比视图**：M1/CD1/T1/T2/T3/M2/CD2 老化序列的磷酸信号扩散对比（cross-section 数据已就绪，用户测试预期见 `cross-section/测试预期.txt`）。
 4. **008 逐质量深度对照**：TIC 已有逐值对照；质量窗对照必须先确认实际导出列、窗口和计数定义，不能以高相关性替代绝对计数一致。
 5. **Qt MainWindow 拆分**：可按体显示、任务生命周期等职责逐批提取，先建立现有行为证据。
-6. 长期改进及验收条件见 `MAINTENANCE.md`，尚未完成的科学风险见 `docs/PROJECT_STATUS.md`。
+6. **一键目标离子报告（用户明确约束，2026-10-10）**：输入目标离子化学式列表即一键产出 PPTX 报告 + 原始数据打包——深度曲线逐 cycle TXT（表头含校准参数与质量窗口）、3D 分布 PNG 原图、审计摘要，与报告同目录并附 zip。深度必须走事件级 `summarize_calibrated_depth_windows`；3D 用计数比例确定性渲染（颜色深浅/透明度 ∝ 局部离子密度，逐 cycle 平面内平滑、深度方向不平滑）。原型脚本在 `.validation/batch_20261010/`（gitignored，验收前需固化为产品功能并补聚焦测试）。
+7. 长期改进及验收条件见 `MAINTENANCE.md`，尚未完成的科学风险见 `docs/PROJECT_STATUS.md`。
 
 ## 9. 验证与证据资产
 

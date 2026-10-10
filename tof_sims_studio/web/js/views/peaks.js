@@ -5,6 +5,7 @@ import { t } from '../i18n.js';
 import { store } from '../store.js';
 import { showLlmDialog } from '../components/llm-dialog.js';
 import { showCandidateReviewDialog } from '../components/candidate-review-dialog.js';
+import { showIonReportDialog } from '../components/ion-report-dialog.js';
 
 let viewEl = null;
 let sortKey = 'intensity';
@@ -58,6 +59,7 @@ export function mount(container) {
         <button class="tb-btn tb-small peak-undo">${t('peaks.edit.undo')}</button>
         <button class="tb-btn tb-small peak-redo">${t('peaks.edit.redo')}</button>
         <button class="tb-btn tb-small peak-audit">${t('peaks.edit.audit')}</button>
+        <button class="tb-btn tb-small peak-ion-report">${t('peaks.ionreport')}</button>
       </div>
       <div class="panel-body peaks-table-wrap"></div>
     </div>
@@ -99,6 +101,10 @@ export function mount(container) {
   viewEl.querySelector('.peak-undo').addEventListener('click', () => performEdit('undo'));
   viewEl.querySelector('.peak-redo').addEventListener('click', () => performEdit('redo'));
   viewEl.querySelector('.peak-audit').addEventListener('click', downloadAudit);
+  viewEl.querySelector('.peak-ion-report').addEventListener('click', () => {
+    if (store.loadingDataset || store.dataset?.analysis_supported === false) return;
+    showIonReportDialog();
+  });
   viewEl.querySelector('.btn-llm').addEventListener('click', async () => {
     const mounted = viewEl;
     const revision = store.datasetRevision;

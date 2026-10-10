@@ -70,6 +70,7 @@ async function fixture({ peaks = samplePeaks(), selected = [], undo } = {}) {
     '../api.js': { api: { undoPeakEdit: async (body) => { calls.push(body); return undo(store); } } },
     '../components/llm-dialog.js': { showLlmDialog() {} },
     '../components/candidate-review-dialog.js': { showCandidateReviewDialog() {} },
+    '../components/ion-report-dialog.js': { showIonReportDialog() {} },
   });
   const container = new Element(); view.namespace.mount(container);
   const el = (selector) => container.querySelector(selector);

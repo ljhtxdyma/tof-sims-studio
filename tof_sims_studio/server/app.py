@@ -282,6 +282,7 @@ def create_app(state: ServerState | None = None, jobs: JobManager | None = None)
     from tof_sims_studio.server.calibration_api import install_calibration_routes
     from tof_sims_studio.server.health_api import install_health_route
     from tof_sims_studio.server.image_api import install_image_routes
+    from tof_sims_studio.server.ion_report_api import install_ion_report_routes
     from tof_sims_studio.server.multivariate_api import install_multivariate_routes
     from tof_sims_studio.server.peak_edit_api import install_peak_edit_routes
     from tof_sims_studio.server.spectral_tools_api import install_spectral_tools_routes
@@ -290,6 +291,7 @@ def create_app(state: ServerState | None = None, jobs: JobManager | None = None)
     install_health_route(app)
     install_image_routes(app, bundle)
     install_calibration_routes(app, bundle)
+    install_ion_report_routes(app, bundle)
     install_multivariate_routes(app, bundle)
     install_peak_edit_routes(app, bundle)
     install_spectral_tools_routes(app, bundle)

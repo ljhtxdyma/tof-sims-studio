@@ -140,6 +140,8 @@ export const api = {
     });
   },
   async latestReport(options = {}) { return request('/api/report/latest', options); },
+  async ionReport(body, options = {}) { return jsonPost('/api/ion-report', body, options); },
+  async latestIonReport(options = {}) { return request('/api/ion-report/latest', options); },
   async llmStatus(options = {}) { return request('/api/llm/status', options); },
   async llmSuggest(description) {
     return request('/api/llm/suggest', {

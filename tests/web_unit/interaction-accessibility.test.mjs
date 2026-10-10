@@ -493,6 +493,7 @@ async function peaksFixture() {
     '../api.js': { api: {} }, '../store.js': { store }, '../i18n.js': { t: (key) => key },
     '../components/llm-dialog.js': { showLlmDialog() {} },
     '../components/candidate-review-dialog.js': { showCandidateReviewDialog() {} },
+    '../components/ion-report-dialog.js': { showIonReportDialog() {} },
   });
   view.mount(container);
   return { document, store, peaks, view, container, el: (selector) => container.querySelector(selector) };
