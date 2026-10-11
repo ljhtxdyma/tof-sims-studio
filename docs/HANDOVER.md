@@ -94,6 +94,7 @@ powershell -ExecutionPolicy Bypass -File scripts\test_web.ps1 -StartServer
 - **深度**：**事件级多窗口精确曲线**（`pipeline/depth_profile.py::summarize_depth_windows`——一次 RAW 扫描任意多窗口；粗 summary 网格在宽量程下每 bin ~3.7 Da，窄窗会吞并邻物种，**不要走回头路**）、多曲线叠加 + Log Y + 界面检测 + 溅射速率→nm + 快速添加 m/z。
 - **3D（Web）**：WebGL2 体渲染（MIP 用与 2D 共享的 inferno LUT / 等值面 / 轨道相机 / 官方式品红边框线框 / 无选中峰时默认 TIC 体）。Qt 侧 napari 完整保留。
 - **QC 与报告**：QC 视图（校准摘要/锚点/双语排除原因）、Build Report（HTML/PDF/PPTX，`/reports/` 直达浏览器）。
+- **一键目标离子报告（Web 峰表页）**：输入化学式/质量列表（半窗宽可调，0.3 Da 内吸附实测峰）→ `pipeline/ion_report.py::build_ion_report` 一次产出 PPTX（深度曲线 X 轴从 0 起 + 3D 每页 ≤2 张）+ 逐 cycle 深度 TXT + 3D 原图 + 审计/manifest + zip，走作业生命周期可取消。3D 为 `reporting/cube_render.py` 计数比例确定性渲染（颜色深浅/透明度 ∝ 局部离子密度，逐 cycle 平面内平滑、深度方向不平滑，无色标）。
 - **AI 顾问（Web）**：峰表「✦ 启用AI辅助分析」→ 样品描述 → 物种建议表（校验质量+修正徽章）→ 一键应用深度曲线/谱图定位/匹配峰表。
 
 ## 6. 本地 LLM 集成历史（2026-08-26）
@@ -122,7 +123,7 @@ Web 手动校准和 JSON 列表导入导出已实现；当前工作流见 `WORKF
 3. **多样品对比视图**：M1/CD1/T1/T2/T3/M2/CD2 老化序列的磷酸信号扩散对比（cross-section 数据已就绪，用户测试预期见 `cross-section/测试预期.txt`）。
 4. **008 逐质量深度对照**：TIC 已有逐值对照；质量窗对照必须先确认实际导出列、窗口和计数定义，不能以高相关性替代绝对计数一致。
 5. **Qt MainWindow 拆分**：可按体显示、任务生命周期等职责逐批提取，先建立现有行为证据。
-6. **一键目标离子报告（用户明确约束，2026-10-10）**：输入目标离子化学式列表即一键产出 PPTX 报告 + 原始数据打包——深度曲线逐 cycle TXT（表头含校准参数与质量窗口）、3D 分布 PNG 原图、审计摘要，与报告同目录并附 zip。深度必须走事件级 `summarize_calibrated_depth_windows`；3D 用计数比例确定性渲染（颜色深浅/透明度 ∝ 局部离子密度，逐 cycle 平面内平滑、深度方向不平滑）。原型脚本在 `.validation/batch_20261010/`（gitignored，验收前需固化为产品功能并补聚焦测试）。
+6. **一键目标离子报告（用户约束 2026-10-10；已固化为产品功能 2026-10-11）**：输入目标离子化学式列表即一键产出 PPTX 报告 + 原始数据打包——深度曲线逐 cycle TXT（表头含校准参数与质量窗口）、3D 分布 PNG 原图、审计摘要，与报告同目录并附 zip。实现在 `pipeline/ion_report.py` + `reporting/cube_render.py` + `server/ion_report_api.py` + Web 峰表页对话框（入口与双语见 §5）；聚焦测试 `tests/test_pipeline/test_ion_report.py`、`tests/test_reporting/test_cube_render.py`、`tests/test_server/test_ion_report_api.py`。端到端验收（2026-10-11，`.validation/acceptance_20261011/`，脚本可重跑）：008 led-Sapphire（410 cycles 正极性，加载 6 s）输入 Al/Mg/In/Ga，30 s 出报告；计数 Mg 33,089 / In 941,636 / Ga 23,830,921；PPTX 3 页 = 深度页 + 3D 两页；zip 含 4 张 3D 原图、410 行 TXT（列 cycle/TIC/Al/Mg/In/Ga）与审计包；渲染明/暗层分辨符合量子阱预期。原型脚本仍在 `.validation/batch_20261010/`（gitignored，仅历史证据）。
 7. 长期改进及验收条件见 `MAINTENANCE.md`，尚未完成的科学风险见 `docs/PROJECT_STATUS.md`。
 
 ## 9. 验证与证据资产
