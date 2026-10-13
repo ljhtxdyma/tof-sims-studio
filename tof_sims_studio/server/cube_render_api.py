@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import time
+from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 from urllib.parse import quote
@@ -71,9 +72,12 @@ def _get_volume(state, raw_path: str, generation: int, lo: float, hi: float,
     from tof_sims_studio.pipeline.report_volume import build_calibrated_ion_volume
 
     started = time.perf_counter()
+    # n_cycles <= 0 means the metadata did not say; keep every acquired cycle
+    # instead of silently truncating the depth axis.
     result, evidence = build_calibrated_ion_volume(
         raw_path, mass=(lo + hi) / 2.0, lo=lo, hi=hi, calibration=calibration,
-        max_cycles=max(int(n_cycles), 1), should_cancel=should_cancel)
+        max_cycles=int(n_cycles) if n_cycles and int(n_cycles) > 0 else 1_000_000,
+        should_cancel=should_cancel)
     volume = np.asarray(result.volume)
     meta = {"shape": [int(v) for v in volume.shape],
             "total_counts": int(volume.sum()),
@@ -132,8 +136,6 @@ def install_cube_render_routes(app, bundle) -> None:
                 expected_source_path=request.expected_source_path)
             generation = state.generation
             annotation = state.annotation
-            from copy import deepcopy
-
             calibration = deepcopy(getattr(annotation, "calibration", None)
                                    or {"status": "not_applied"})
             peaks = deepcopy(getattr(annotation, "peaks", None) or [])

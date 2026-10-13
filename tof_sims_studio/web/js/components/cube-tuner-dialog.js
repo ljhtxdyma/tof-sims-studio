@@ -137,6 +137,7 @@ export function showCubeTunerDialog() {
 
   let disposed = false, busy = false, submittedId = null;
   let defaults = null, ranges = null;
+  let pendingPreview = false;
   const sliders = new Map();
   let debounceTimer = 0;
   const identity = () => !disposed && overlay.isConnected && store.dataset === dataset
@@ -240,12 +241,22 @@ export function showCubeTunerDialog() {
     } catch (error) {
       if (ticket.current()) status(error.message || t('cubetuner.failed'), true);
     } finally {
-      if (ticket.current()) { busy = false; controls(); }
+      if (ticket.current()) {
+        busy = false;
+        controls();
+        if (pendingPreview) {
+          pendingPreview = false;
+          runJob('preview');
+        }
+      }
     }
   }
   function schedulePreview() {
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => { if (!preview.hidden || !busy) runJob('preview'); }, 450);
+    debounceTimer = setTimeout(() => {
+      if (busy) { pendingPreview = true; return; }
+      runJob('preview');
+    }, 450);
   }
   function buildSliders() {
     sliderBox.replaceChildren();
