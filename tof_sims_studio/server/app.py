@@ -280,6 +280,7 @@ def create_app(state: ServerState | None = None, jobs: JobManager | None = None)
         return response
 
     from tof_sims_studio.server.calibration_api import install_calibration_routes
+    from tof_sims_studio.server.cube_render_api import install_cube_render_routes
     from tof_sims_studio.server.health_api import install_health_route
     from tof_sims_studio.server.image_api import install_image_routes
     from tof_sims_studio.server.ion_report_api import install_ion_report_routes
@@ -291,6 +292,7 @@ def create_app(state: ServerState | None = None, jobs: JobManager | None = None)
     install_health_route(app)
     install_image_routes(app, bundle)
     install_calibration_routes(app, bundle)
+    install_cube_render_routes(app, bundle)
     install_ion_report_routes(app, bundle)
     install_multivariate_routes(app, bundle)
     install_peak_edit_routes(app, bundle)

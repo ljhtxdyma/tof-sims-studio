@@ -8,12 +8,12 @@ streamed summary).
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from threading import RLock
 from typing import Callable
 from uuid import uuid4
-
 import numpy as np
 
 from tof_sims_studio.core.cancellation import AnalysisCancelled, raise_if_cancelled
@@ -90,6 +90,9 @@ class ServerState:
         self.calibration_baseline_peak_edit_session: object | None = None
         self.calibration_source_summary: object | None = None
         self.calibration_history: list[dict] = []
+        # Cube-render tuner: {(source_path, generation, lo, hi): (volume, meta)},
+        # LRU-capped by cube_render_api so re-renders skip the RAW rescan.
+        self.cube_volume_cache: OrderedDict = OrderedDict()
 
     # -- loading -----------------------------------------------------------
 

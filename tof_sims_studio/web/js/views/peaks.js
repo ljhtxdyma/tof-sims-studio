@@ -6,6 +6,7 @@ import { store } from '../store.js';
 import { showLlmDialog } from '../components/llm-dialog.js';
 import { showCandidateReviewDialog } from '../components/candidate-review-dialog.js';
 import { showIonReportDialog } from '../components/ion-report-dialog.js';
+import { showCubeTunerDialog } from '../components/cube-tuner-dialog.js';
 
 let viewEl = null;
 let sortKey = 'intensity';
@@ -60,6 +61,7 @@ export function mount(container) {
         <button class="tb-btn tb-small peak-redo">${t('peaks.edit.redo')}</button>
         <button class="tb-btn tb-small peak-audit">${t('peaks.edit.audit')}</button>
         <button class="tb-btn tb-small peak-ion-report">${t('peaks.ionreport')}</button>
+        <button class="tb-btn tb-small peak-cube-tuner">${t('peaks.cubetuner')}</button>
       </div>
       <div class="panel-body peaks-table-wrap"></div>
     </div>
@@ -104,6 +106,10 @@ export function mount(container) {
   viewEl.querySelector('.peak-ion-report').addEventListener('click', () => {
     if (store.loadingDataset || store.dataset?.analysis_supported === false) return;
     showIonReportDialog();
+  });
+  viewEl.querySelector('.peak-cube-tuner').addEventListener('click', () => {
+    if (store.loadingDataset || store.dataset?.analysis_supported === false) return;
+    showCubeTunerDialog();
   });
   viewEl.querySelector('.btn-llm').addEventListener('click', async () => {
     const mounted = viewEl;

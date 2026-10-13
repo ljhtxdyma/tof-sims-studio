@@ -100,3 +100,33 @@ def test_cancellation_propagates(ions_raw, tmp_path):
         build_ion_report(
             ions_raw, ions=[("A", 50.0, 52.0)], output_root=tmp_path / "reports",
             should_cancel=lambda: True)
+
+
+def test_render_params_recorded_in_audit(ions_raw, tmp_path):
+    result = build_ion_report(
+        ions_raw, ions=[("signal", 50.75, 51.25)], calibration=None,
+        polarity="Positive", output_root=tmp_path / "reports",
+        render_params={"gamma": 1.2, "elevation": 40.0})
+    root = Path(result["package_root"])
+
+    audit = json.loads((root / "审计_summary.json").read_text(encoding="utf-8"))
+    render = audit["ions"][0]["render"]
+    assert render["gamma"] == pytest.approx(1.2)
+    assert render["params"]["gamma"] == pytest.approx(1.2)
+    assert render["params"]["elevation"] == pytest.approx(40.0)
+    assert render["params"]["tau_target"] == pytest.approx(8.0)   # defaults kept
+
+    parameters = json.loads((root / "parameters.json").read_text(encoding="utf-8"))
+    assert parameters["render_params"]["gamma"] == pytest.approx(1.2)
+    assert parameters["render_params"]["azimuth"] == pytest.approx(45.0)
+
+
+def test_render_params_rejected_when_invalid(ions_raw, tmp_path):
+    with pytest.raises(ValueError, match="gamma"):
+        build_ion_report(
+            ions_raw, ions=[("A", 50.0, 52.0)], output_root=tmp_path / "reports",
+            render_params={"gamma": 99.0})
+    with pytest.raises(ValueError, match="unknown"):
+        build_ion_report(
+            ions_raw, ions=[("A", 50.0, 52.0)], output_root=tmp_path / "reports",
+            render_params={"brightness": 1.0})

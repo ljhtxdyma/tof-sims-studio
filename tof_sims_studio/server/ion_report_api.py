@@ -27,6 +27,7 @@ class IonEntry(BaseModel):
 class IonReportRequest(BaseModel):
     ions: list[IonEntry] = Field(min_length=1)
     half_width: float = 0.25
+    render_params: dict | None = None   # cube-render overrides (optional)
     expected_session_id: str | None = None
     expected_generation: int | None = None
     expected_source_path: str | None = None
@@ -94,7 +95,13 @@ def install_ion_report_routes(app, bundle) -> None:
 
     @app.post("/api/ion-report")
     def ion_report(request: IonReportRequest) -> dict:
+        from tof_sims_studio.reporting.cube_render import validate_render_params
         from tof_sims_studio.server.app import _publish_derived, _reserve_analysis
+
+        try:
+            validate_render_params(request.render_params)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
 
         state = bundle.state
         with state.lock:
@@ -118,7 +125,8 @@ def install_ion_report_routes(app, bundle) -> None:
             progress(0.01, "ionreport.preparing")
             result = build_ion_report(
                 raw_path, ions=ions, calibration=calibration, polarity=polarity,
-                output_root=_REPORTS_DIR, should_cancel=cancel, progress_cb=progress)
+                output_root=_REPORTS_DIR, render_params=request.render_params,
+                should_cancel=cancel, progress_cb=progress)
             package_name = Path(result["package_root"]).name
             payload = {
                 "stale": False,

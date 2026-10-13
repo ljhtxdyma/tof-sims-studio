@@ -56,6 +56,7 @@ async function fixture(kind, patch = {}) {
     '../components/llm-dialog.js': { showLlmDialog: () => {} },
     '../components/candidate-review-dialog.js': { showCandidateReviewDialog: () => () => {} },
     '../components/ion-report-dialog.js': { showIonReportDialog: () => () => {} },
+    '../components/cube-tuner-dialog.js': { showCubeTunerDialog: () => () => {} },
     '../components/spectral-tools-dialog.js': { showSpectralToolsDialog: () => () => {} },
     '../components/subspectra-dialog.js': { showSubspectraDialog: () => () => {} },
     '../components/spectrum-chart.js': { SpectrumChart: Chart },

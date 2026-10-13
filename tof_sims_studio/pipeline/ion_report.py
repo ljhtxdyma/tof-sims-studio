@@ -38,7 +38,11 @@ from tof_sims_studio.pipeline.auto_analyze import (
 from tof_sims_studio.pipeline.depth_profile import summarize_calibrated_depth_windows
 from tof_sims_studio.pipeline.report_volume import build_calibrated_ion_volume
 from tof_sims_studio.qc import run_phi_raw_qc
-from tof_sims_studio.reporting.cube_render import make_axis_icon, render_ion_cube
+from tof_sims_studio.reporting.cube_render import (
+    make_axis_icon,
+    render_ion_cube,
+    validate_render_params,
+)
 from tof_sims_studio.results import (
     PackageStatus,
     Provenance,
@@ -221,6 +225,7 @@ def build_ion_report(
     polarity: str = "Unknown",
     output_root: str | Path,
     max_cycles: int = 0,
+    render_params: Any = None,
     should_cancel: CancelCheck | None = None,
     progress_cb: ReportProgress | None = None,
 ) -> dict:
@@ -228,11 +233,15 @@ def build_ion_report(
 
     ``ions`` is a list of ``(label, lo, hi)`` windows on the displayed
     (calibrated) mass axis. ``max_cycles`` <= 0 keeps every acquired cycle.
+    ``render_params`` optionally overrides the cube renderer's accepted
+    defaults (validated by ``reporting.cube_render.validate_render_params``)
+    and is recorded in the audit trail.
     """
     raise_if_cancelled(should_cancel)
     raw_path, output_root = Path(raw_path), Path(output_root)
     _ensure_output_root_chain_safe(output_root)
     specs = validate_ions(ions)
+    cube_params = validate_render_params(render_params)
     calibration = dict(calibration or {"status": "not_applied"})
     polarity_cn = POLARITY_CN.get(str(polarity).strip().lower(), str(polarity))
 
@@ -283,11 +292,11 @@ def build_ion_report(
         }
         if total:
             png = cube_dir / f"3D_{_safe_filename(label)}.png"
-            info = render_ion_cube(volume, png, color, label)
+            info = render_ion_cube(volume, png, color, label, params=cube_params)
             record.update({"png": str(png), "mode": info["mode"]})
             if "p98" in info:
                 record["render"] = {"p98": info["p98"], "gamma": info["gamma"],
-                                    "tau": info["tau"]}
+                                    "tau": info["tau"], "params": info["params"]}
         renders.append(record)
 
     axis_png = cube_dir / "axis_icon.png"
@@ -314,6 +323,8 @@ def build_ion_report(
         "polarity": polarity, "ions": [
             {"label": label, "lo": lo, "hi": hi} for label, lo, hi in specs],
         "mass_calibration": calibration, "max_cycles": cycles_for_volume,
+        "render_params": {k: getattr(cube_params, k)
+                          for k in cube_params.__dataclass_fields__},
         "pipeline_version": PIPELINE_VERSION,
     })
     writer.write_json("审计_summary.json", {

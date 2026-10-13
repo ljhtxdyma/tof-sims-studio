@@ -6,6 +6,7 @@ import { api } from '../api.js';
 import { store } from '../store.js';
 import { t } from '../i18n.js';
 import { RequestScope, scopedJob } from '../async-state.js';
+import { getCubeRenderParams, clearCubeRenderParams } from '../cube-render-settings.js';
 
 const node = (tag, className = '', text = '') => {
   const element = document.createElement(tag);
@@ -82,6 +83,16 @@ export function showIonReportDialog() {
   halfWidth.min = 0.001;
   halfWidth.max = 5;
   halfWidth.step = 'any';
+
+  const paramsNote = form.appendChild(node('div', 'st-actions ir-custom-params'));
+  paramsNote.hidden = true;
+  paramsNote.appendChild(node('span', 'st-note', t('ionreport.customparams')));
+  const paramsClear = paramsNote.appendChild(button('tb-ghost ir-params-clear', 'ionreport.customparams.clear'));
+  paramsClear.addEventListener('click', () => {
+    clearCubeRenderParams();
+    paramsNote.hidden = true;
+  });
+  if (getCubeRenderParams()) paramsNote.hidden = false;
 
   const actions = body.appendChild(node('div', 'st-actions'));
   const submit = actions.appendChild(button('tb-primary ir-submit', 'ionreport.submit'));
@@ -161,7 +172,11 @@ export function showIonReportDialog() {
     controls();
     try {
       const job = await scopedJob(api, async () => {
-        const submitted = await api.ionReport({ ions, half_width: hw }, { signal: ticket.signal });
+        const renderParams = getCubeRenderParams();
+        const submitted = await api.ionReport({
+          ions, half_width: hw,
+          ...(renderParams ? { render_params: renderParams } : {}),
+        }, { signal: ticket.signal });
         submittedId = submitted.job_id;
         return submitted;
       }, ticket, (value) => {

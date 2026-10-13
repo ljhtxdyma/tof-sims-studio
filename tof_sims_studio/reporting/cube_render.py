@@ -13,11 +13,18 @@ Camera: azimuth 45 deg (corner-on, front vertical edge centered), elevation
 display is stretched to cubic proportions (display only, not a physical
 calibration). All figure text stays ASCII: the report's CJK font lives in
 the PPTX text layer, not in matplotlib.
+
+Every visual knob (gamma, opacity target, tint floor, clip percentile,
+smoothing, camera angles, sparse splats, resolution) lives in
+``CubeRenderParams`` with the accepted look as defaults, so the web tuner
+and the report pipeline share one deterministic code path.
 """
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Mapping
 
 import numpy as np
 
@@ -33,6 +40,69 @@ TAU_TARGET = 8.0    # mean footprint ray reaches ~1 - exp(-8): the band's
 TINT_MIX = 0.72     # density->0 color = base color mixed this far to white
 
 
+@dataclass(frozen=True)
+class CubeRenderParams:
+    """User-tunable rendering knobs (napari-style); defaults = accepted look.
+
+    ``smooth_xy=None`` keeps the adaptive occupancy-based smoothing;
+    ``supersample`` scales output resolution (preview < 1, export > 1).
+    """
+
+    gamma: float = GAMMA
+    tau_target: float = TAU_TARGET
+    tint_mix: float = TINT_MIX
+    clip_hi_pct: float = 98.0        # density normalization percentile
+    floor: float = 0.0               # normalized density below -> dropped
+    smooth_xy: float | None = None   # per-cycle-plane Gaussian sigma
+    azimuth: float = AZ_DEG
+    elevation: float = EL_DEG
+    sparse_point_size: float = 0.8   # marker area pt^2 in points mode
+    sparse_alpha: float = 1.0        # alpha multiplier in points mode
+    supersample: float = 1.0
+
+
+PARAM_RANGES = {
+    "gamma": (0.2, 2.0),
+    "tau_target": (0.5, 20.0),
+    "tint_mix": (0.0, 0.95),
+    "clip_hi_pct": (50.0, 99.9),
+    "floor": (0.0, 0.5),
+    "smooth_xy": (0.0, 3.0),
+    "azimuth": (-180.0, 180.0),
+    "elevation": (5.0, 85.0),
+    "sparse_point_size": (0.2, 3.0),
+    "sparse_alpha": (0.05, 1.0),
+    "supersample": (0.3, 2.0),
+}
+
+
+def validate_render_params(raw) -> CubeRenderParams:
+    """Dict -> CubeRenderParams with per-field bounds; rejects unknown keys."""
+    if raw is None:
+        return CubeRenderParams()
+    if not isinstance(raw, Mapping):
+        raise ValueError("render params must be a mapping of field -> value")
+    unknown = set(raw) - set(PARAM_RANGES)
+    if unknown:
+        raise ValueError(f"unknown render param(s): {sorted(unknown)}")
+    values = {}
+    for name, (lo, hi) in PARAM_RANGES.items():
+        if name not in raw:
+            continue
+        value = raw[name]
+        if name == "smooth_xy" and value is None:
+            values[name] = None
+            continue
+        try:
+            value = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"render param {name} must be a number") from exc
+        if not (math.isfinite(value) and lo <= value <= hi):
+            raise ValueError(f"render param {name} must be within {lo}..{hi}")
+        values[name] = value
+    return CubeRenderParams(**values)
+
+
 def _basis(az_deg: float = AZ_DEG, el_deg: float = EL_DEG):
     """Screen basis vectors in world (x, y, z): c=cube->camera, r=right, u=up."""
     az, el = math.radians(az_deg), math.radians(el_deg)
@@ -46,7 +116,7 @@ def _basis(az_deg: float = AZ_DEG, el_deg: float = EL_DEG):
     return c, f, r, u
 
 
-def _grid_geometry(vol_shape, sigma=1.0):
+def _grid_geometry(vol_shape, sigma=1.0, azimuth=AZ_DEG, elevation=EL_DEG):
     """Pixel grid (D, H, W) covering the rotated cube, plus affine params.
 
     World cube: x, y in [0, nx-1] / [0, ny-1], z in [0, (nz-1)*zs] with zs
@@ -56,7 +126,7 @@ def _grid_geometry(vol_shape, sigma=1.0):
     nz, ny, nx = vol_shape
     zs = (ny - 1) / max(nz - 1, 1)
     side = np.array([nx - 1, ny - 1, (nz - 1) * zs], dtype=float)
-    c, f, r, u = _basis()
+    c, f, r, u = _basis(azimuth, elevation)
     corners = np.array([[i, j, k] for i in (0, side[0]) for j in (0, side[1])
                         for k in (0, side[2])])
     center = side / 2.0
@@ -142,7 +212,7 @@ def _silhouette_mask(geo, H, W) -> np.ndarray:
         np.column_stack([xx.ravel(), yy.ravel()])).reshape(H, W)
 
 
-def _render_volume(vol: np.ndarray, color_rgb, geo):
+def _render_volume(vol: np.ndarray, color_rgb, geo, params: CubeRenderParams | None = None):
     """Count-proportional emission-absorption compositing -> (RGBA, meta).
 
     Both the alpha AND the color of a voxel scale with its smoothed local
@@ -158,6 +228,7 @@ def _render_volume(vol: np.ndarray, color_rgb, geo):
     """
     from scipy import ndimage
 
+    params = params or CubeRenderParams()
     nz, ny, nx = vol.shape
     zs = geo["zs"]
     c, f, r, u = geo["basis"]
@@ -181,30 +252,33 @@ def _render_volume(vol: np.ndarray, color_rgb, geo):
     src = vol.astype(np.float32)
     if not np.any(src):
         empty = np.zeros((H, W, 4), dtype=np.float32)
-        return empty, {"p98": 0.0, "gamma": GAMMA, "tau": 0.0}
+        return empty, {"p98": 0.0, "gamma": params.gamma, "tau": 0.0}
     occ = float(np.count_nonzero(src)) / float(src.size)
-    sxy = 1.0 + 1.0 * float(np.clip((0.08 - occ) / 0.08, 0.0, 1.0))
+    if params.smooth_xy is not None:
+        sxy = params.smooth_xy
+    else:
+        sxy = 1.0 + 1.0 * float(np.clip((0.08 - occ) / 0.08, 0.0, 1.0))
     src = ndimage.gaussian_filter(src, sigma=(0.0, sxy, sxy), mode="nearest")
     nz_sm = src[src > 1e-12]
-    ref = float(np.percentile(nz_sm, 98.0)) if nz_sm.size else 1.0
+    ref = float(np.percentile(nz_sm, params.clip_hi_pct)) if nz_sm.size else 1.0
     ref = max(ref, 1e-9)
     np.clip(src / ref, 0.0, 1.0, out=src)
     view = ndimage.affine_transform(src, M, offset=offset, output_shape=(D, H, W),
                                     order=1, mode="constant", cval=0.0)
     del src
-    np.power(view, GAMMA, out=view)                      # w in [0, 1]
+    np.power(view, params.gamma, out=view)               # w in [0, 1]
+    if params.floor > 0.0:
+        view[view < params.floor] = 0.0                  # contrast low cutoff
 
     # adaptive extinction: the mean footprint ray reaches ~99.97% opacity
     ray_sum = view.sum(axis=0)
     fp = ray_sum[ray_sum > 1e-6]
     mean_ray = float(fp.mean()) if fp.size else 1.0
-    tau = float(np.clip(TAU_TARGET / max(mean_ray, 1e-6), 0.05, 1.0))
+    tau = float(np.clip(params.tau_target / max(mean_ray, 1e-6), 0.05, 1.0))
 
     # front-to-back compositing along the ray (d = away from camera).
     # Transmittance telescopes: prod(1 - a_k) = exp(-tau * cumsum(w)), so two
     # accumulators suffice because C_d = tint + (color - tint) * w_d.
-    base = np.asarray(color_rgb, dtype=np.float32)
-    tint = base + (1.0 - base) * TINT_MIX
     A1 = np.zeros((H, W), dtype=np.float32)              # sum of weights
     A2 = np.zeros((H, W), dtype=np.float32)              # sum of w * weight
     S = np.zeros((H, W), dtype=np.float32)               # cumsum of w (excl.)
@@ -230,6 +304,8 @@ def _render_volume(vol: np.ndarray, color_rgb, geo):
     del view
 
     A_total = -np.expm1(-tau * S)                        # 1 - exp(-tau * S)
+    base = np.asarray(color_rgb, dtype=np.float32)
+    tint = base + (1.0 - base) * params.tint_mix
     rgb = (tint[None, None, :] * A1[..., None]
            + (base - tint)[None, None, :] * A2[..., None])
     rgb /= np.clip(A_total, 1e-3, 1.0)[..., None]
@@ -256,7 +332,7 @@ def _render_volume(vol: np.ndarray, color_rgb, geo):
     out = np.zeros((H, W, 4), dtype=np.float32)
     out[..., :3] = np.clip(rgb, 0.0, 1.0)
     out[..., 3] = np.clip(A_total, 0.0, 1.0) * sil
-    return out, {"p98": ref, "gamma": GAMMA, "tau": tau}
+    return out, {"p98": ref, "gamma": params.gamma, "tau": tau}
 
 
 def _draw_cube_furniture(ax, geo, W, H):
@@ -308,13 +384,16 @@ def _finish(fig, out_png: Path):
                   min(img.width, xs.max() + m), min(img.height, ys.max() + m))).save(out_png)
 
 
-def render_ion_cube(vol: np.ndarray, out_png: Path, color, label: str = "") -> dict:
+def render_ion_cube(vol: np.ndarray, out_png: Path, color, label: str = "",
+                    params: CubeRenderParams | None = None) -> dict:
     """Render one ion volume (nz, ny, nx; cycle 0 = surface) to a cube PNG."""
     import matplotlib.colors as mc
 
+    params = params or CubeRenderParams()
     vol = np.asarray(vol)
     color_rgb = mc.to_rgb(color)
-    geo = _grid_geometry(vol.shape, sigma=1.0)
+    geo = _grid_geometry(vol.shape, sigma=params.supersample,
+                         azimuth=params.azimuth, elevation=params.elevation)
     D, H, W = geo["shape"]
     occupancy = float((vol > 0).mean())
     total = int(vol.sum())
@@ -322,9 +401,10 @@ def render_ion_cube(vol: np.ndarray, out_png: Path, color, label: str = "") -> d
 
     fig, ax = _new_canvas(W, H)
     info = {"mode": mode, "occupancy": occupancy, "total_counts": total,
-            "png": str(out_png), "label": label}
+            "png": str(out_png), "label": label,
+            "params": {k: getattr(params, k) for k in PARAM_RANGES}}
     if mode == "volume":
-        rgba, meta = _render_volume(vol, color_rgb, geo)
+        rgba, meta = _render_volume(vol, color_rgb, geo, params)
         ax.imshow(rgba, interpolation="nearest", zorder=3)
         info.update(meta)
     elif total:
@@ -341,8 +421,8 @@ def render_ion_cube(vol: np.ndarray, out_png: Path, color, label: str = "") -> d
         base = np.asarray(color_rgb, dtype=float)
         rgba = np.zeros((len(order), 4))
         rgba[:, :3] = base * (0.72 + 0.28 * near[:, None])
-        rgba[:, 3] = 0.30 + 0.40 * near
-        s = 0.8                           # marker area pt^2 (~2.1 px at dpi 200)
+        rgba[:, 3] = np.clip((0.30 + 0.40 * near) * params.sparse_alpha, 0.0, 1.0)
+        s = params.sparse_point_size    # marker area pt^2 (~2.1 px at dpi 200)
         ax.scatter(cols[order], rows[order], s=s, c=rgba, marker="s",
                    linewidths=0, zorder=3)
     _draw_cube_furniture(ax, geo, W, H)

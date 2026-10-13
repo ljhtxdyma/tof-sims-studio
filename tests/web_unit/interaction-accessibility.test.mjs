@@ -494,6 +494,7 @@ async function peaksFixture() {
     '../components/llm-dialog.js': { showLlmDialog() {} },
     '../components/candidate-review-dialog.js': { showCandidateReviewDialog() {} },
     '../components/ion-report-dialog.js': { showIonReportDialog() {} },
+    '../components/cube-tuner-dialog.js': { showCubeTunerDialog() {} },
   });
   view.mount(container);
   return { document, store, peaks, view, container, el: (selector) => container.querySelector(selector) };

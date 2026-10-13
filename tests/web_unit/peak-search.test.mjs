@@ -71,6 +71,7 @@ async function fixture({ peaks = samplePeaks(), selected = [], undo } = {}) {
     '../components/llm-dialog.js': { showLlmDialog() {} },
     '../components/candidate-review-dialog.js': { showCandidateReviewDialog() {} },
     '../components/ion-report-dialog.js': { showIonReportDialog() {} },
+    '../components/cube-tuner-dialog.js': { showCubeTunerDialog() {} },
   });
   const container = new Element(); view.namespace.mount(container);
   const el = (selector) => container.querySelector(selector);

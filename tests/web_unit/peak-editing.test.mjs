@@ -49,6 +49,7 @@ async function fixture({ peaks = [peak(1, 12), peak(2, 28)], edit, undo, redo, r
       reviewCalls.push(options); return () => { reviewClosed = true; };
     } },
     '../components/ion-report-dialog.js': { showIonReportDialog() {} },
+    '../components/cube-tuner-dialog.js': { showCubeTunerDialog() {} },
   };
   const view = new vm.SourceTextModule(await readFile(new URL('../../tof_sims_studio/web/js/views/peaks.js', import.meta.url), 'utf8'), { context });
   await view.link((specifier) => {
