@@ -1,0 +1,33 @@
+/* View presets for the 3D cube-render tuner.
+ * Pure data + clamping logic (no DOM) so unit tests can pin the values against
+ * the backend-validated PARAM_RANGES in reporting/cube_render.py.
+ *
+ * quantum_well: tuned on Examples/008 (LED on sapphire, 9 InGaN wells with a
+ * ~2:1 peak-to-dip modulation). Layered stacks are horizontal; at the default
+ * 28° elevation each ray slants through every well and the modulation averages
+ * out. Dropping elevation towards grazing incidence (12°) keeps rays inside
+ * one layer for long paths, so the wells render as distinct strata. gamma 1.3
+ * widens the perceived peak/dip gap; a small floor clears background speckle.
+ * See .validation/sweep_20261013 for the parameter sweep evidence. */
+export const CUBE_TUNER_PRESETS = [
+  {
+    key: 'quantum_well',
+    params: { gamma: 1.3, floor: 0.05, azimuth: 30, elevation: 12 },
+  },
+];
+
+export function presetParams(key, ranges = {}) {
+  const preset = CUBE_TUNER_PRESETS.find((entry) => entry.key === key);
+  if (!preset) return null;
+  const out = {};
+  for (const [name, value] of Object.entries(preset.params)) {
+    const range = ranges[name];
+    if (Array.isArray(range) && range.length === 2
+      && Number.isFinite(Number(range[0])) && Number.isFinite(Number(range[1]))) {
+      out[name] = Math.min(Math.max(value, Number(range[0])), Number(range[1]));
+    } else {
+      out[name] = value;
+    }
+  }
+  return out;
+}

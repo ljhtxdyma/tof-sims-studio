@@ -8,6 +8,7 @@ import { store } from '../store.js';
 import { t } from '../i18n.js';
 import { RequestScope, scopedJob } from '../async-state.js';
 import { setCubeRenderParams, clearCubeRenderParams } from '../cube-render-settings.js';
+import { CUBE_TUNER_PRESETS, presetParams } from '../cube-tuner-presets.js';
 
 const node = (tag, className = '', text = '') => {
   const element = document.createElement(tag);
@@ -95,6 +96,15 @@ export function showCubeTunerDialog() {
   colorInput.type = 'color';
   colorInput.value = '#1f77b4';
 
+  const presetRow = left.appendChild(node('div', 'ct-presets'));
+  presetRow.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap';
+  presetRow.appendChild(node('span', 'st-note', t('cubetuner.preset.label')));
+  const presetButtons = CUBE_TUNER_PRESETS.map((preset) => {
+    const btn = presetRow.appendChild(button('ct-preset', `cubetuner.preset.${preset.key}`));
+    btn.addEventListener('click', () => applyPreset(preset.key));
+    return btn;
+  });
+
   const sliderBox = left.appendChild(node('div', 'ct-sliders'));
   const smoothAutoLabel = left.appendChild(node('label', 'st-check'));
   const smoothAuto = smoothAutoLabel.appendChild(document.createElement('input'));
@@ -171,6 +181,7 @@ export function showCubeTunerDialog() {
     renderBtn.disabled = busy || !defaults;
     exportBtn.disabled = busy || !defaults || preview.hidden;
     resetBtn.disabled = busy || !defaults;
+    for (const btn of presetButtons) btn.disabled = busy || !defaults;
     ionInput.disabled = busy;
     halfWidth.disabled = busy;
     colorInput.disabled = busy;
@@ -257,6 +268,19 @@ export function showCubeTunerDialog() {
       if (busy) { pendingPreview = true; return; }
       runJob('preview');
     }, 450);
+  }
+  function applyPreset(key) {
+    if (!defaults) return;
+    const values = presetParams(key, ranges);
+    if (!values) return;
+    for (const [name, value] of Object.entries(values)) {
+      const input = sliders.get(name);
+      if (!input) continue;
+      input.value = String(value);
+      const readout = input.parentElement?.querySelector('.ct-value');
+      if (readout) readout.textContent = input.value;
+    }
+    schedulePreview();
   }
   function buildSliders() {
     sliderBox.replaceChildren();
