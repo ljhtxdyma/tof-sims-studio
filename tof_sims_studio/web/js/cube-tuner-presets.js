@@ -24,6 +24,16 @@ export const CUBE_TUNER_PRESETS = [
     key: 'matrix',
     params: { tau_target: 2.0, gamma: 1.0 },
   },
+  {
+    /* dopant: sparse species (Mg at ~1e-3 voxel occupancy) render as point
+     * splats, where gamma/floor/tau do not apply. The default 0.8 pt splat
+     * makes the dilute diffusion tail nearly invisible at report size;
+     * 1.6 pt squares keep single-count voxels legible without clogging the
+     * dense region. A slightly lower camera (15°) stretches the depth axis
+     * on screen so the concentration gradient reads as a gradient. */
+    key: 'dopant',
+    params: { sparse_point_size: 1.6, sparse_alpha: 1.0, azimuth: 30, elevation: 15 },
+  },
 ];
 
 export function presetParams(key, ranges = {}) {
