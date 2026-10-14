@@ -14,6 +14,16 @@ export const CUBE_TUNER_PRESETS = [
     key: 'quantum_well',
     params: { gamma: 1.3, floor: 0.05, azimuth: 30, elevation: 12 },
   },
+  {
+    /* matrix: for host elements (Ga in GaN, Si in SiO2...) the signal fills the
+     * whole volume; the question is whether the fill is uniform THROUGH it.
+     * Default extinction (tau_target 8) saturates rays at the front faces, so a
+     * uniform block renders as a hollow-looking shell. tau_target 2 keeps the
+     * block translucent: brightness grows smoothly with path length, proving
+     * the fill extends through depth. gamma 1.0 keeps the gradient linear. */
+    key: 'matrix',
+    params: { tau_target: 2.0, gamma: 1.0 },
+  },
 ];
 
 export function presetParams(key, ranges = {}) {
