@@ -18,7 +18,10 @@ tof_sims_studio/
   plugins/       懒加载第三方格式/分析适配器
   platform/      能力状态注册表
   results/       manifest、路径安全和可审计结果包
-  reporting/     HTML（数据驱动 Methods）/PDF/PPTX 导出
+  reporting/     HTML（数据驱动 Methods）/PDF/PPTX 导出、napari 体渲染图、
+                 软件立方体渲染器（cube_render，无 Qt/GL）
+  server/        Web 后端（FastAPI，Qt-free）：任务 API 与 SSE
+  web/           无构建浏览器前端（ES Modules + canvas 2D + WebGL2）
   ui/            Qt 工作台、7 个视图、双语、3 个 Mixin
   workers/       可取消、带代际隔离的后台任务（7 个 worker）
   profiling.py   RAW 流式性能剖析（cProfile + wall-clock）
@@ -86,6 +89,8 @@ Results & Activity 负责 Result、Evidence、History 和 Activity 四种视图�
 - `pipeline/manual_calibration.py` 提供参考列表校验、√m 线性拟合、残差证据、重新标注和积分窗逆变换；`server/calibration_api.py` 只编排生命周期。原始高分辨总谱单独缓存，避免重复应用叠加校准。手动和自动标注共享请求序号，成功后 `invalidate_derived()` 清除旧缓存及任务权限。
 - `pipeline/calibrated_report.py` 导出当前手动结果及完整证据，不复用会自动重新校准的分析入口。前端以 `RequestScope`/`datasetRevision` 校验响应身份，`JobController` 管理提交、取消和收尾；科学计算仍只在 Python 确定性管线。
 - `pipeline/report_volume.py` 统一报告与 Qt RAW 离子体的显示窗逆映射和精确事件积分，发布显示窗、来源窗、校准与逐周期计数；报告不得以粗质量 bin 代替已指定的积分端点。Qt 连续手动校准的原始轴到显示轴变换同样由该管线组合，UI 只保存状态与发布证据。
+- `pipeline/ion_report.py` 的一键目标离子报告是面向用户的编排：目标窗口定义在显示（校准）质量轴上，深度计数取自事件级 `summarize_calibrated_depth_windows`，离子体取自 `build_calibrated_ion_volume`，两者都按同一套精确、包含端点的事件窗口规则和当前校准积分；默认保留全部采集周期，结果包（PPTX、逐周期 TXT、3D PNG、审计 JSON、zip）记录校准、窗口、总计数和渲染参数。
+- `reporting/cube_render.py` 是纯 numpy/scipy/matplotlib(Agg) 的确定性立方体渲染器：所有视觉参数集中在有界校验的 `CubeRenderParams`，默认值即验收观感。`server/cube_render_api.py` 只做生命周期编排——按（来源、数据代次、窗口）缓存校准离子体积，调参时仅重渲染；预览与导出共用同一条确定性渲染路径，导出附参数 JSON。渲染参数不进入科学载荷，立方体的 Z 轴拉伸仅为显示比例，不是物理标定。
 - 7 个 QThread worker 全部在窗口关闭时停止（closeEvent 等待 1.5s 后拒绝关闭）；结果槽以 `sender()` 身份 + dataset 代际双重守卫，过期结果不进入 UI。
 - 深度/离子体/截面流式 pass 通过 `core.cancellation.cancellable_progress` 检查中断并上报逐循环百分比；标注（逐峰 + 逐 chunk 流式建谱）、自动分析（阶段间 + 子管线穿透）与批处理（逐文件）通过 `should_cancel` 钩子协作取消，`AnalysisCancelled` 静默收尾、不记为失败。PCA/KMeans/MCR 单次 sklearn fit 仅入口/收尾检查点生效（无 mid-fit 钩子）。
 - `_run_busy`（Compound ID、跨样品对比等）在后台线程执行、UI 线程泵送事件循环，长操作期间窗口可拖动。
