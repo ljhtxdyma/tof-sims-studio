@@ -119,8 +119,10 @@ jobs:
         if: always()
         # Best effort, like if-no-files-found below. The storage quota is
         # account-wide and not a property of this commit; a failed upload used
-        # to turn an otherwise green job red (run 46126161358) and now leaves a
-        # warning on the job. The E2E step above stays the gate.
+        # to turn an otherwise green job red (run 46126161358). The job and
+        # this step now stay green; the action's "Artifact storage quota has
+        # been hit" line remains in the log and as a failure annotation on the
+        # run (run 46129586233). The E2E step above stays the gate.
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
