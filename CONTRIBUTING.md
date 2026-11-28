@@ -109,7 +109,7 @@ git push --set-upstream origin codex/short-topic
 
 PR 中记录适用检查、实际结果、科学口径影响、证据位置和未运行项；审阅通过并核对 CI 后再合并。合并后可在干净工作区切回本地 `main`，使用 `git pull --ff-only origin main` 更新；若无法快进，先检查分叉原因，不强制覆盖。
 
-旧 `main` 以 `codex/local-main-before-github` 在本地保留；`codex/repository-maintenance` 和 `baseline/2026-10-02` 也仅供本地历史追溯。这些引用包含旧资产历史，禁止合入新 `main`，不要使用 `git push --all` 或 `git push --tags`。旧分支仍可能跟踪现在已忽略的数据；切换分支使用 `--no-overwrite-ignore`，遇到冲突不要强制覆盖。查看旧版本优先另建检出目录，避免把旧数据写回当前样品目录。
+旧 `main` 及其资产历史仅以本地标签 `baseline/2026-10-02` 保留（指向整理快照 `156ca38`，其父提交即接入 GitHub 前的 `main` 末端 `d0543e3`），仅供本地历史追溯。该标签包含旧资产历史，禁止合入新 `main`，不要使用 `git push --all` 或 `git push --tags`。检出该标签会写回现在已忽略的数据：切换时使用 `--no-overwrite-ignore`，遇到冲突不要强制覆盖。查看旧版本优先另建检出目录，例如 `git worktree add <仓库外新目录> baseline/2026-10-02`，避免把旧数据写回当前样品目录。
 
 对已提交的错误，优先用 `git show <commit>` 检查影响，再用 `git revert <commit>` 生成反向提交并重新验证；冲突未解决时可用 `git revert --abort` 返回操作前状态。不要用 `git reset --hard`、blanket `git clean`、强制推送或改写历史来代替可审阅的修复。涉及数据文件的回滚不能依赖代码提交，恢复边界见 [维护指南](docs/MAINTENANCE.md)。
 

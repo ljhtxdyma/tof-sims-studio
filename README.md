@@ -30,7 +30,7 @@ cd tof-sims-studio
 
 开始开发先检查 `git status --short --branch`，更新 `origin/main` 后建立主题分支；提交前运行 `python scripts/repository_guard.py`，只暂存明确路径，再运行 `python scripts/repository_guard.py --staged` 并审阅 `git diff --cached`。主题分支推送到同名远端分支，通过 PR 审阅后合入 `main`；科学和交互行为仍需完成对应质量门禁，步骤见 [贡献指南](CONTRIBUTING.md)。首次上传不等于 CI 已通过。
 
-真实数据、厂商参考和本地产物保持原位，需独立备份和恢复。GitHub 的新增历史只纳入维护源码；首次发布快照与本地整理快照的文件树相同，父提交历史不同。旧历史及其大型对象仍在本机，以 `codex/local-main-before-github`、`codex/repository-maintenance` 和 `baseline/2026-10-02` 保留，不能合入新 `main` 或用 `--all` / `--tags` 推送。详见 [维护指南](docs/MAINTENANCE.md)。
+真实数据、厂商参考和本地产物保持原位，需独立备份和恢复。GitHub 的新增历史只纳入维护源码；首次发布快照与本地整理快照的文件树相同，父提交历史不同。旧历史及其大型对象仍在本机，以本地标签 `baseline/2026-10-02` 保留（指向整理快照，其父提交即接入 GitHub 前的旧 `main` 末端），不能合入新 `main` 或用 `--all` / `--tags` 推送。详见 [维护指南](docs/MAINTENANCE.md)。
 
 ## 能力概览
 
@@ -59,6 +59,10 @@ cd tof-sims-studio
 - 流式深度重建（frame-marker 循环分割，支持 470MB+ 大文件）
 - 深度轴转换（溅射速率 → nm）+ 自动界面检测
 - 多离子深度曲线叠加
+
+### 目标离子报告（Web 峰表页）
+- 「目标离子报告」一键生成：每行输入一个化学式或质量数（半窗宽可调，0.3 Da 内有实测峰时自动吸附峰位），产出 PPTX（深度曲线页 + 3D 分布页，每页至多 2 张）、逐周期计数 TXT、3D 原图 PNG、审计 JSON 与原始数据包 zip。深度曲线与离子体均用事件级精确窗口积分，默认保留全部溅射周期；3D 立方体由不依赖 Qt/OpenGL 的确定性软件渲染器绘制，Z 轴按立方体比例拉伸仅为显示效果。
+- 「3D 渲染调整」：对单个离子的 3D 分布实时调参（伽马、不透明度强度、低密度淡化/截断/剔除、平面平滑、相机方位/仰角、稀疏点样式、颜色），内置量子阱叠层、基体元素、掺杂元素三个预设视角；可导出高清 PNG（附参数 JSON），也可把当前参数带入一键报告。渲染参数只改变显示，不改变计数。
 
 ### 多变量分析
 - Web/Qt：PCA（Poisson 缩放）、K-Means（TIC 归一化）、MCR-ALS。Web 在成像页选择算法、分量数和周期，显示结果图、定量摘要及来源；需要支持尺寸内的稠密立方体，不支持流式数据。

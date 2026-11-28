@@ -117,9 +117,17 @@ jobs:
 
       - name: Upload Web evidence
         if: always()
+        # Best effort, like if-no-files-found below. The storage quota is
+        # account-wide and not a property of this commit; a failed upload used
+        # to turn an otherwise green job red (run 46126161358) and now leaves a
+        # warning on the job. The E2E step above stays the gate.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: web-regression-evidence
+          # 30-130 MB per run: five days of CI at the 90-day default filled the
+          # quota. Keep recent runs only; older evidence is kept locally.
+          retention-days: 14
           path: |
             .validation/web_e2e
             .validation/web_e2e_attempt1

@@ -20,10 +20,11 @@ clone its `main` branch and start new topic branches from `origin/main`.
 
 The first published snapshot has the same file tree as the reviewed local
 maintenance snapshot, but descends from the remote README seed instead of the
-old asset-bearing history. That old history remains local under
-`codex/local-main-before-github`, `codex/repository-maintenance`, and
-`baseline/2026-10-02`. Do not merge those refs into the new `main`, push all
-branches/tags, or treat the private source repository as a data backup.
+old asset-bearing history. That old history remains local under the tag
+`baseline/2026-10-02` (the reviewed maintenance snapshot; its parent commit is
+the tip of the pre-GitHub `main`). Do not merge or push that tag into the new
+`main`, push all branches/tags, or treat the private source repository as a
+data backup.
 
 - `.gitignore`: local data, vendor assets, environments and generated-output boundaries.
 - `.gitattributes` / `.editorconfig`: source line endings, binary preservation and editing defaults.
@@ -87,13 +88,18 @@ an open-source license. Local evidence and real data require separate transfer.
 tof_sims_studio/
 ├── __init__.py                  App identity: name, version, author
 ├── __main__.py                  GUI/CLI dispatch + startup diagnostics + VBS identity
-├── cli.py                       CLI: analyze / analyze-batch / plugins / inspect-format / profile
+├── _compat.py                   Small stdlib compatibility helpers for supported Python versions
+├── cli.py                       CLI: analyze / analyze-batch / profile / top-peaks / plugins /
+│                                inspect-format / serve
 ├── config.py                    Shared constants: HEADER_SIZE=20000, CHUNK_SIZE=32MB,
 │                                RECORD_SIZE=8, TIME_STATUS_ION=0x20/0x21, TIME_TICK_MASK,
 │                                TIME_TICK_WRAP, PIXEL_WORD_LIMIT
 ├── profiling.py                 RAW streaming profiler (cProfile + wall-clock + report)
 ├── app_controller.py            ApplicationController: dataset ownership, worker lifecycle,
 │                                ion-image LRU cache, TIC/mass-filter preprocessing, signals
+├── web_launcher.py              Windowless Web launcher behind launch_tof_sims_web.vbs: source
+│                                identity + bounded readiness checks; owns browser opening, reuses
+│                                only a service that identifies this source tree, never stops one
 │
 ├── core/                        Data model, parsing, kernels — NO Qt imports allowed here
 │   ├── data_model.py            MassCalibration (sqrt model), DatasetMetadata,
@@ -152,7 +158,9 @@ tof_sims_studio/
 │   │   ├── tofdr_reference.py   CAS ASCII reference-spectrum library + matching
 │   │   ├── tofdr_learning.py    TOF-DR ML metadata (inference intentionally deferred)
 │   │   ├── tofdr_paths.py       Vendor asset resolution: env → repo → C:\TOF-DR → packaged
-│   │   └── tools.py             mass_calculator, isotope_overlay, compound_id_matches
+│   │   ├── tools.py             mass_calculator, isotope_overlay, compound_id_matches
+│   │   └── calibration_list.py  Portable TOF-DR-style calibration reference lists (lock formulas +
+│   │                            exact masses; save/load keeps observed masses and fit provenance)
 │   │
 │   ├── preprocessing/
 │   │   ├── crop.py              ROI mask geometry + record shaping (core math)
@@ -167,10 +175,28 @@ tof_sims_studio/
 │   │                            (run_batch_auto_analysis for folders)
 │   ├── batch.py                 Batch items + matrix results
 │   ├── depth_profile.py         Streaming depth summary + ion volume; frame-marker
-│   │                            segmentation; excluded-lock evidence
+│   │                            segmentation; excluded-lock evidence; event-level
+│   │                            summarize_calibrated_depth_windows
+│   ├── depth_images.py          Exact all-cycle uint64 X/Y projections with calibrated windows
+│   ├── report_volume.py         Calibrated display→source windows + exact RAW event volume
+│   │                            integration shared by reports, Web and Qt
 │   ├── peak_annotation.py       build_total_spectrum_summary (sqrt grid, streamed),
 │   │                            annotate_total_spectrum, write_peak_annotation_artifacts,
 │   │                            CSV/JSON writers (unmatched peaks explicitly marked)
+│   ├── peak_editing.py          Validated, auditable curation of the authoritative PeakList
+│   │                            (spectra and detector measurements are never modified)
+│   ├── manual_calibration.py    Reference-list validation, √m fit, residual evidence,
+│   │                            re-annotation and inverse integration windows
+│   ├── calibrated_report.py     Current manual spectrum/PeakList + audit package (HTML/PDF/PPTX)
+│   ├── spectral_tools.py        Bounded neutral-mass / isotope tools and full-resolution
+│   │                            reference-library candidate jobs
+│   ├── subspectra.py            Independent sub-spectra: display crops or original-axis
+│   │                            ROI/cycle sum/mean with full CSV + audit
+│   ├── multivariate.py          UI-independent multivariate analysis of a loaded dense cube
+│   │                            (PCA / K-Means / MCR-ALS via the core kernels)
+│   ├── ion_report.py            build_ion_report: one-click targeted-ion package — PPTX
+│   │                            (depth page + 3D cube pages), per-cycle TXT, 3D PNG, audit
+│   │                            JSON, zip; keeps every acquired cycle by default
 │   ├── cross_section.py         Self-calibrating XZ pipeline (polarity-aware peaks,
 │   │                            RANSAC fit, frame-marker cycle segmentation)
 │   ├── top_peaks.py             Top-N selection for pipeline + workbench
@@ -205,7 +231,14 @@ tof_sims_studio/
 │
 ├── reporting/
 │   ├── html_report.py           HTML report + data-driven Methods section
-│   └── static_exports.py        PDF (PdfPages) + PPTX (python-pptx)
+│   ├── static_exports.py        PDF (PdfPages) + PPTX (python-pptx)
+│   ├── figure_captions.py       Recorded histogram/cycle-sampling/multivariate display scope
+│   │                            for HTML/PDF/PPTX figures; no scientific recomputation
+│   ├── volume_render.py         Napari-rendered 3D ion-volume report figures (attenuated MIP,
+│   │                            optional turntable GIF); needs GL, degrades to no figure
+│   └── cube_render.py           Deterministic software cube renderer (numpy/scipy/matplotlib
+│                                Agg, no Qt/GL): CubeRenderParams, dense-volume and sparse
+│                                point-splat modes, Z stretched to cubic display proportions
 │
 ├── workers/                     QThread wrappers — cancellable, generation-guarded
 │   ├── load_worker.py           Dense or streamed load (512MB guard → stream fallback)
@@ -219,8 +252,12 @@ tof_sims_studio/
 └── ui/                          Qt instrument workbench
     ├── main_window.py           MainWindow(QMainWindow + 3 Mixins): shell, 7 views,
     │                            drag-drop open, cal chip, worker cleanup, session state
-    ├── i18n.py                  Bilingual dictionary (en/zh_CN) ~1000 keys
+    ├── app_identity.py          Shared application identity helpers for Qt entry points
+    ├── i18n.py                  Bilingual dictionary (en/zh_CN); every user-visible string is
+    │                            registered in both languages
     ├── theme.py                 Light instrument stylesheet
+    ├── icons.py                 Semantic vector icons drawn with QPainter (1x/2x DPI assets)
+    │                            for the compact icon-over-text toolbar and context commands
     ├── menu_builder.py          File/Analyze/View/Tools/Help + shortcuts (conflict-free)
     ├── view_command_bar.py      Top command bar: Open/Build-Report + Ctrl+1..7 views
     ├── context_action_bar.py    Per-view context buttons (deleted-QAction guarded)
@@ -235,6 +272,8 @@ tof_sims_studio/
     ├── image_tools_handlers.py  Mixin: RGB/math/topo/linescan/XZ/ROI + cross-section run
     ├── spectral_tools_handlers.py Mixin: log-Y, go-to-mass, calculator, isotopes,
     │                            compound-ID, spectrum/depth overlay toggles
+    ├── subspectrum_dialog.py    Non-modal independent sub-spectrum window spawned from a
+    │                            box-selected mass range (owns a plain spectrum only)
     ├── multivariate_handlers.py Mixin: PCA/KMeans/MCR dialogs + result rendering
     ├── platform_dashboard.py    Capability matrix + plugin health (System view)
     ├── qc_dashboard.py          QC report: calibration/confidence/intake/reference
@@ -242,6 +281,8 @@ tof_sims_studio/
     ├── mass_calibration_dialog.py Interactive lock-mass fit with residual table
     ├── analysis_params_dialog.py PCA/KMeans/MCR parameter form
     ├── volume_controls_panel.py 3D Source/Compare/Export tabs
+    ├── volume_projections.py    Orthogonal XY/XZ/YZ max-projection panel beside the 3D view
+    │                            (presentation only; never owns volume data)
     ├── form_dialog.py           Generic typed parameter form
     ├── results_dialogs.py       Compound-ID results + batch matrix
     ├── roi_crop_dialog.py       ROI crop options
@@ -264,6 +305,17 @@ tof_sims_studio/
 │   │                            generation-guarded annotation/volume caches
 │   ├── jobs.py                  JobManager: thread-pool jobs with progress,
 │   │                            cooperative cancel, SSE event frames
+│   ├── health_api.py            Small identity endpoint used by the local desktop launcher
+│   ├── calibration_api.py       Versioned preview/apply/restore/import API; lifecycle only,
+│   │                            scientific computation stays in pipeline/manual_calibration.py
+│   ├── image_api.py             Cancellable batch image jobs; bounded, versioned image results
+│   ├── spectral_tools_api.py    Reference-library candidate jobs; computation stays in the pipeline
+│   ├── subspectra_api.py        Sub-spectrum jobs + versioned full CSV/audit downloads
+│   ├── multivariate_api.py      Dataset-scoped jobs for the shared multivariate pipeline
+│   ├── peak_edit_api.py         HTTP transactions for manual peak curation; no science here
+│   ├── ion_report_api.py        Targeted one-click ion report routes (depth + 3D + raw-data bundle)
+│   ├── cube_render_api.py       Cube-render tuner routes: preview/export with CubeRenderParams;
+│   │                            calibrated ion volumes cached per (source, generation, window)
 │   └── llm.py                   Local LLM advisor: OpenAI-compatible client with
 │                                empty-<think> fast path, species suggestions with
 │                                pyteomics mass re-verification, candidate review
@@ -271,7 +323,9 @@ tof_sims_studio/
 └── web/                         No-build browser UI (ES modules, served by
                                  server/app.py; zero node toolchain at runtime)
     ├── index.html               Shell: top command bar + view tabs + status bar
-    ├── css/app.css              Light instrument design system
+    ├── css/
+    │   ├── app.css              Light instrument design system
+    │   └── calibration.css      Manual-calibration dialog layout
     └── js/
         ├── main.js              Router, open flow (supersedes running jobs),
         │                        read-only session synchronization, identity-confirmed Open
@@ -282,8 +336,17 @@ tof_sims_studio/
         ├── store.js             Observable central state (selection, peak
         │                        history, recent files, session identity/synchronization,
         │                        atomic snapshot publication, cross-view commands)
+        ├── async-state.js       RequestScope / scopedJob / JobController / LatestIntent:
+        │                        request lifetimes bound to the visible dataset identity
+        ├── job-watch.js         watchJob: SSE with a watchdog that recovers a silent stream
+        ├── storage.js           safeRead/safeWrite: preferences are optional, private
+        │                        browsing or malformed storage cannot break boot
         ├── i18n.js              Bilingual dictionary (zh/en, localStorage)
         ├── theme.js             Shared canvas color tokens (keep in sync with CSS)
+        ├── cube-render-settings.js  Session-shared cube-render parameter overrides (in memory
+        │                        only): the tuner dialog writes, the ion-report dialog reads
+        ├── cube-tuner-presets.js    View presets (quantum well / matrix / dopant): pure data +
+        │                        clamping to the backend parameter ranges
         ├── components/
         │   ├── spectrum-chart.js  Canvas chart: zoom/pan/log-Y/marks/window band
         │   ├── profile-axes.js    Display-only depth ranges, units, zoom and pan
@@ -292,7 +355,19 @@ tof_sims_studio/
         │   ├── ion-image.js       Canvas ion image: colormaps/colorbar/scale
         │   │                      bar/ROI drag with stats (exports COLORMAPS)
         │   ├── open-dialog.js     Path input + server-side dir browser + recent
-        │   └── llm-dialog.js      AI advisor modal: suggest -> verify -> apply
+        │   ├── llm-dialog.js      AI advisor modal: suggest -> verify -> apply
+        │   ├── calibration-dialog.js       Manual calibration: original-axis anchors,
+        │   │                               preview, explicit apply and restore
+        │   ├── spectral-tools-dialog.js    Read-only formula evidence + reference candidates
+        │   ├── subspectra-dialog.js        Derived spectra with a captured source identity
+        │   ├── candidate-review-dialog.js  Separate LLM second opinion; never edits candidates
+        │   ├── multivariate-dialog.js      Dense-data multivariate jobs (inputs kept, stale
+        │   │                               results rejected)
+        │   ├── ion-report-dialog.js       Targeted-ion one-click report (formula/mass list)
+        │   ├── cube-tuner-dialog.js        Live cube-render tuner: presets, sliders, export
+        │   ├── job-feedback.js    Shared in-layout task progress and elapsed time
+        │   └── table-overflow.js  Responsive table discovery, visible bilingual column
+        │                           controls, keyboard focus and observer cleanup
         └── views/
             ├── spectrum.js      Chart + dataset info side panel + marks/log-Y
             ├── peaks.js         Peak table (sort/saturation cells) + candidates
