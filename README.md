@@ -30,7 +30,7 @@ cd tof-sims-studio
 
 开始开发先检查 `git status --short --branch`，更新 `origin/main` 后建立主题分支；提交前运行 `python scripts/repository_guard.py`，只暂存明确路径，再运行 `python scripts/repository_guard.py --staged` 并审阅 `git diff --cached`。主题分支推送到同名远端分支，通过 PR 审阅后合入 `main`；科学和交互行为仍需完成对应质量门禁，步骤见 [贡献指南](CONTRIBUTING.md)。首次上传不等于 CI 已通过。
 
-真实数据、厂商参考和本地产物保持原位，需独立备份和恢复。GitHub 的新增历史只纳入维护源码；首次发布快照与本地整理快照的文件树相同，父提交历史不同。旧历史及其大型对象仍在本机，以 `codex/local-main-before-github`、`codex/repository-maintenance` 和 `baseline/2026-10-02` 保留，不能合入新 `main` 或用 `--all` / `--tags` 推送。详见 [维护指南](docs/MAINTENANCE.md)。
+真实数据、厂商参考和本地产物保持原位，需独立备份和恢复。GitHub 的新增历史只纳入维护源码；首次发布快照与本地整理快照的文件树相同，父提交历史不同。旧历史及其大型对象仍在本机，以本地标签 `baseline/2026-10-02` 保留（指向整理快照，其父提交即接入 GitHub 前的旧 `main` 末端），不能合入新 `main` 或用 `--all` / `--tags` 推送。详见 [维护指南](docs/MAINTENANCE.md)。
 
 ## 能力概览
 

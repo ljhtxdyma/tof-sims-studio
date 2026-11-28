@@ -20,10 +20,11 @@ clone its `main` branch and start new topic branches from `origin/main`.
 
 The first published snapshot has the same file tree as the reviewed local
 maintenance snapshot, but descends from the remote README seed instead of the
-old asset-bearing history. That old history remains local under
-`codex/local-main-before-github`, `codex/repository-maintenance`, and
-`baseline/2026-10-02`. Do not merge those refs into the new `main`, push all
-branches/tags, or treat the private source repository as a data backup.
+old asset-bearing history. That old history remains local under the tag
+`baseline/2026-10-02` (the reviewed maintenance snapshot; its parent commit is
+the tip of the pre-GitHub `main`). Do not merge or push that tag into the new
+`main`, push all branches/tags, or treat the private source repository as a
+data backup.
 
 - `.gitignore`: local data, vendor assets, environments and generated-output boundaries.
 - `.gitattributes` / `.editorconfig`: source line endings, binary preservation and editing defaults.
