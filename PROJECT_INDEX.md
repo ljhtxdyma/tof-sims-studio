@@ -101,6 +101,11 @@ tof_sims_studio/
 │                                identity + bounded readiness checks; owns browser opening, reuses
 │                                only a service that identifies this source tree, never stops one
 │
+├── resources/                   Packaged non-Python assets shipped inside the wheel
+│   ├── icons/                   Application .ico/.png used by the launchers and Qt window
+│   └── tofdr/ML_FragmentTable.csv  Packaged fallback for the vendor TOF-DR fragment table;
+│                                   last step of the resolution chain in docs/ARCHITECTURE.md
+│
 ├── core/                        Data model, parsing, kernels — NO Qt imports allowed here
 │   ├── data_model.py            MassCalibration (sqrt model), DatasetMetadata,
 │   │                            SpectrumDataset (cube + get_ion_image/tic/spectrum/region)

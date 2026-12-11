@@ -63,7 +63,7 @@ stateDiagram-v2
     Spectrum --> NoData: Clear spectrum
 ```
 
-日常工作区只有一个主视图栈：Spectrum、Images、Profiles、3D、Peaks、QC（Ctrl+1..6）+ System（Ctrl+7，工具性质）。顶部 Open/Build Report 是全局命令；第二层 context bar 只展示当前视图命令。选中峰的派生视图（离子图/深度曲线/3D）通过 Analyze 菜单 + `Ctrl+M/D/Shift+3` 全局可达。
+日常工作区只有一个主视图栈：Spectrum、Peaks、Images、Profiles、3D、QC（Ctrl+1..6）+ System（Ctrl+7，工具性质）。顶部 Open/Analyze 是全局命令；第二层 context bar 只展示当前视图命令。选中峰的派生视图（离子图/深度曲线/3D）通过 Analyze 菜单 + `Ctrl+M/D/Shift+3` 全局可达。
 
 Matplotlib 谱图是 CPU 路径，默认线性 Y、X≥0，并提供鼠标导航；`Log Y` 是显式可切换显示模式。主科学视图占据左侧全高区域，Workspace 与 Results & Activity 作为互斥的右侧信息面板，避免纵向压缩谱图。napari/OpenGL 仅在 Images/3D 首次需要时创建；初始化失败时保留谱图、元数据和报告能力，并显示明确降级信息。
 
