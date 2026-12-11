@@ -5,7 +5,7 @@ import pytest
 
 from tof_sims_studio.pipeline.peak_annotation import annotate_total_spectrum
 
-RAW = pathlib.Path("Examples/009_TOF_Pos_Sample_led-Sapphire.raw")
+RAW = pathlib.Path(__file__).resolve().parents[2] / "Examples/009_TOF_Pos_Sample_led-Sapphire.raw"
 
 
 @pytest.mark.skipif(not RAW.exists(), reason="example raw missing")

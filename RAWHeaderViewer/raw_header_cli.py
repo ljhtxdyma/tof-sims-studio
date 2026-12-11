@@ -25,11 +25,16 @@ def read_header(raw_path):
     text = raw.split(b"\x00", 1)[0].decode("ascii", "replace")
     fields = {}
     for line in text.splitlines():
-        for sep in (":", "="):
-            if sep in line:
-                k, _, v = line.partition(sep)
-                fields[k.strip()] = v.strip()
-                break
+        # Same rules as tof_sims_studio.core.io.phi_raw_reader: "=" wins over
+        # ":" because real keys contain colons (Vertices:1:X(um) Count=0), and
+        # "[Section:Name]" lines are headers rather than fields.
+        line = line.strip()
+        if "=" in line:
+            k, _, v = line.partition("=")
+            fields[k.strip()] = v.strip()
+        elif ":" in line and not line.startswith("["):
+            k, _, v = line.partition(":")
+            fields[k.strip()] = v.strip()
     return fields
 
 
@@ -153,7 +158,9 @@ def print_header(raw_path):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a.strip()]
+    # cmd.exe passes a dragged path containing spaces as one quoted argument.
+    args = [a.strip().strip('"').strip("'") for a in sys.argv[1:]]
+    args = [a for a in args if a]
     files = [a for a in args if a.lower().endswith(".raw") and os.path.isfile(a)]
 
     if files:

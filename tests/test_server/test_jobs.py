@@ -58,7 +58,10 @@ class TestJobManagerSubmit:
     def test_cancel_flag_stops_cooperative_job(self):
         from tof_sims_studio.server.jobs import JobManager
 
+        started = Event()
+
         def work(progress, cancel):
+            started.set()
             for _ in range(200):
                 if cancel():
                     raise RuntimeError("cancelled by user")
@@ -67,7 +70,9 @@ class TestJobManagerSubmit:
 
         manager = JobManager()
         job_id = manager.submit("demo", work)
-        time.sleep(0.05)
+        # Cancelling before the worker claims the job would cancel the pending
+        # record instead of the running one, so wait for execution to begin.
+        assert started.wait(5)
         manager.cancel(job_id)
         manager.wait(job_id, timeout=5)
 

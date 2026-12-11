@@ -15,7 +15,7 @@ from tof_sims_studio.pipeline.peak_annotation import (
     build_total_spectrum_summary,
 )
 
-RAW = pathlib.Path("Examples/organic/057_Pos_1_.raw")
+RAW = pathlib.Path(__file__).resolve().parents[2] / "Examples/organic/057_Pos_1_.raw"
 
 
 @pytest.mark.skipif(not RAW.exists(), reason="organic example raw missing")

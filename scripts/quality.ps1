@@ -33,9 +33,23 @@ try {
     }
 
     Invoke-Checked "repository boundaries" $python @("scripts/repository_guard.py")
-    Invoke-Checked "compileall" $python @("-m", "compileall", "-q", "tof_sims_studio", "tests", "scripts")
-    Invoke-Checked "ruff" $python @("-m", "ruff", "check", "tof_sims_studio", "tests", "scripts")
+    # The two tracked Python files outside the product/test/script trees are
+    # maintained source too; leaving them out let lint errors accumulate there.
+    $extraSources = @(
+        "cross-section/phi_cross_section_reference.py",
+        "RAWHeaderViewer/raw_header_cli.py"
+    )
+    Invoke-Checked "compileall" $python @("-m", "compileall", "-q", "tof_sims_studio", "tests", "scripts") + $extraSources
+    Invoke-Checked "ruff" $python @("-m", "ruff", "check", "tof_sims_studio", "tests", "scripts") + $extraSources
     Invoke-Checked "Web unit tests" "npm.cmd" @("run", "test:web:unit")
+
+    # A numba cache written by a previous install path makes collection fail
+    # ("no locator available for file ...\site-packages\napari\...") before any
+    # test runs. Disabling the JIT for the gate keeps it runnable on such a
+    # machine; nothing in the gate needs compiled numba kernels.
+    if (-not $env:NUMBA_DISABLE_JIT) {
+        $env:NUMBA_DISABLE_JIT = "1"
+    }
 
     $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"
 

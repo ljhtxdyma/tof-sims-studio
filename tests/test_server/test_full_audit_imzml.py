@@ -1,16 +1,27 @@
 """Read a standard imzML pair through the real HTTP job and image workflow."""
 from __future__ import annotations
 
+import importlib.util
 import time
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 import pytest
 
-from tests.test_imzml_standard import write_standard_imzml
 from tof_sims_studio.server.app import create_app
+
+# Loaded by path: ``tests`` is not a package, so importing it by name only
+# works while the repository root happens to be on sys.path.
+_HELPER = Path(__file__).resolve().parents[1] / "test_imzml_standard.py"
+_SPEC = importlib.util.spec_from_file_location("standard_imzml_fixture", _HELPER)
+if _SPEC is None or _SPEC.loader is None:
+    raise ImportError(f"Cannot load standard imzML fixture helper: {_HELPER}")
+_MODULE = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(_MODULE)
+write_standard_imzml = _MODULE.write_standard_imzml
 
 
 def _wait(client, job_id):

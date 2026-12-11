@@ -172,6 +172,8 @@ def _step(steps: dict[str, str], name: str, action) -> None:
         action()
     except Exception as exc:  # noqa: BLE001 - report, do not crash the smoke
         steps[name] = f"failed: {type(exc).__name__}: {exc}"
+    else:
+        steps[name] = "ok"
 
 
 def run_smoke(
@@ -410,12 +412,6 @@ def run_smoke(
         pass
     app.processEvents()
 
-    # A step that ran without raising is ok; only ``_step`` writes a ``failed:``
-    # status on exception. Normalize before deciding pass/fail so success is not
-    # misread as "pending".
-    for name in _STEP_ORDER:
-        if steps[name] == "pending":
-            steps[name] = "ok"
     required_steps = _CORE_REQUIRED_STEPS | (
         set() if headless else set(_DISPLAY_REQUIRED_STEPS)
     )
