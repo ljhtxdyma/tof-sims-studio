@@ -30,7 +30,7 @@ from qtpy.QtWidgets import (
 )
 
 from tof_sims_studio.core.peaklist import peak_window_from_mapping
-from tof_sims_studio.ui.i18n import normalize_language, translate
+from tof_sims_studio.ui.i18n import Literal, normalize_language, translate
 from tof_sims_studio.ui.spectrum_panel import SpectrumPanel
 
 _PEAK_HEADERS = (
@@ -463,9 +463,11 @@ class PeaksView(QWidget):
             self.clear_peak_window()
             return
         label = str(peak.get("ion_label") or peak.get("formula") or "")
-        title = f"{translate('Peak window', self._language)} — "
-        title += f"{label}  m/z {apex:.4f}" if label else f"m/z {apex:.4f}"
-        self.window_panel.plot_spectrum(axis[mask], spectrum[mask], title=title)
+        detail = f"{label}  m/z {apex:.4f}" if label else f"m/z {apex:.4f}"
+        self.window_panel.plot_spectrum(
+            axis[mask], spectrum[mask],
+            title=["Peak window", Literal(f" — {detail}")],
+        )
         self.window_panel.set_window_bounds(lo, hi, editable=True)
         in_window = (axis >= lo) & (axis <= hi)
         weights = spectrum[in_window]

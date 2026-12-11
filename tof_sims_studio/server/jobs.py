@@ -37,7 +37,8 @@ class JobManager:
     """
 
     def __init__(
-        self, max_workers: int = 3, *, max_completed_jobs: int = 128,
+        self, max_workers: int = 3, *, blocking_workers: int = 2,
+        max_completed_jobs: int = 128,
         completed_ttl_s: float = 3600.0, completed_grace_s: float = 60.0,
         max_events_per_job: int = 256,
     ) -> None:
@@ -46,6 +47,12 @@ class JobManager:
         if not 0 <= completed_grace_s <= completed_ttl_s < float("inf"):
             raise ValueError("Retention requires 0 <= grace <= finite TTL")
         self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="webjob")
+        # Calls that cannot be interrupted (a single blocking HTTP request to a
+        # local model) get their own workers so they can never occupy the slots
+        # that loading, annotation and depth jobs need.
+        self._blocking_pool = ThreadPoolExecutor(
+            max_workers=blocking_workers, thread_name_prefix="webjob-blocking"
+        )
         self._jobs: dict[str, dict[str, object]] = {}
         self._events: dict[str, deque[tuple[int, str]]] = {}
         self._event_sequences: dict[str, int] = {}
@@ -89,7 +96,7 @@ class JobManager:
 
     # -- submission ----------------------------------------------------------
 
-    def submit(self, kind: str, fn: JobFn, *, label: str = "") -> str:
+    def submit(self, kind: str, fn: JobFn, *, label: str = "", blocking: bool = False) -> str:
         job_id = uuid.uuid4().hex[:12]
         cancel_event = threading.Event()
         with self._condition:
@@ -111,7 +118,10 @@ class JobManager:
             self._pending_functions[job_id] = fn
             self._emit(job_id, {"event": "started", "kind": kind})
             try:
-                self._pool.submit(self._run, job_id, cancel_event)
+                # Blocking jobs still queue here so a cancel that arrives before
+                # execution prevents the call; _run hands the work to the
+                # blocking pool once the job has been claimed.
+                self._pool.submit(self._run, job_id, cancel_event, blocking)
             except RuntimeError:
                 # An executor already shutting down must not leave a forever
                 # running phantom record that can never be cancelled or pruned.
@@ -123,7 +133,7 @@ class JobManager:
                 raise
         return job_id
 
-    def _run(self, job_id: str, cancel_event: threading.Event) -> None:
+    def _run(self, job_id: str, cancel_event: threading.Event, blocking: bool = False) -> None:
         with self._condition:
             # Claiming execution and pre-start cancellation are atomic. A
             # cancelled record can already have expired before this stub runs.
@@ -133,7 +143,11 @@ class JobManager:
 
         def progress(fraction: float, message: str = "") -> None:
             with self._condition:
-                job = self._jobs[job_id]
+                job = self._jobs.get(job_id)
+                if job is None:
+                    # A blocking call abandoned by a cancellation may still
+                    # report progress after its record expired.
+                    return
                 job["progress"] = max(0.0, min(1.0, float(fraction)))
                 job["message"] = str(message)
                 self._emit(
@@ -145,8 +159,36 @@ class JobManager:
         def cancel() -> bool:
             return cancel_event.is_set()
 
+        if blocking:
+            # The claim above already decided that this job runs, so a cancel
+            # arriving now cannot prevent the call. Hand the uninterruptible
+            # work to the blocking pool and free this worker immediately.
+            try:
+                self._blocking_pool.submit(
+                    self._execute, job_id, fn, progress, cancel, cancel_event, True
+                )
+            except RuntimeError:
+                # A shutting-down executor must not leave a record that can
+                # never reach a terminal state.
+                with self._condition:
+                    job = self._jobs[job_id]
+                    job["status"] = "failed"
+                    job["error"] = "Server is shutting down"
+                    self._emit(job_id, {"event": "failed", "error": job["error"]})
+                    self._completed_at[job_id] = time.monotonic()
+                    self._prune_locked()
+                    self._condition.notify_all()
+            return
+
+        self._execute(job_id, fn, progress, cancel, cancel_event, False)
+
+    def _execute(self, job_id, fn, progress, cancel, cancel_event, blocking) -> None:
         try:
-            result = fn(progress, cancel)
+            result = (
+                self._run_blocking(job_id, fn, progress, cancel, cancel_event)
+                if blocking
+                else fn(progress, cancel)
+            )
         except AnalysisCancelled:
             with self._condition:
                 self._jobs[job_id]["status"] = "cancelled"
@@ -188,6 +230,36 @@ class JobManager:
             self._completed_at[job_id] = time.monotonic()
             self._prune_locked()
             self._condition.notify_all()
+
+    def _run_blocking(self, job_id, fn, progress, cancel, cancel_event):
+        """Run a call that cannot be interrupted itself.
+
+        A single blocking HTTP request to a local model cannot be cancelled
+        from inside, so it runs on a daemon thread while the job watches the
+        cancel flag. Cancelling publishes the terminal state immediately
+        instead of after the model answers; the abandoned call finishes on its
+        own and its result is discarded.
+        """
+        outcome: dict[str, object] = {}
+
+        def target() -> None:
+            try:
+                outcome["result"] = fn(progress, cancel)
+            except BaseException as exc:  # re-raised on the job thread below
+                outcome["error"] = exc
+
+        thread = threading.Thread(
+            target=target, daemon=True, name=f"webjob-call-{job_id}"
+        )
+        thread.start()
+        while thread.is_alive():
+            if cancel_event.is_set():
+                raise AnalysisCancelled()
+            thread.join(0.1)
+        error = outcome.get("error")
+        if error is not None:
+            raise error
+        return outcome.get("result")
 
     # -- queries ---------------------------------------------------------------
 
@@ -293,9 +365,12 @@ class JobManager:
     def _emit(self, job_id: str, payload: dict[str, object]) -> None:
         frame = json.dumps(payload, ensure_ascii=False, default=str)
         with self._condition:
+            if job_id not in self._event_sequences:
+                return
             sequence = self._event_sequences[job_id]
             self._event_sequences[job_id] = sequence + 1
             self._events[job_id].append((sequence, f"data: {frame}\n\n"))
 
     def shutdown(self) -> None:
         self._pool.shutdown(wait=True, cancel_futures=False)
+        self._blocking_pool.shutdown(wait=True, cancel_futures=False)

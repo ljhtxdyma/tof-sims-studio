@@ -167,23 +167,27 @@ def render_napari_volume_artifacts(
     invoked outside the GUI thread. Scientific and rendering failures produce
     explicit failed records; cooperative cancellation propagates to the caller.
     """
+    # QWidget/OpenGL creation is only legal on the QApplication thread. The
+    # automatic-analysis worker already writes Qt-free volume montages; trying
+    # to add optional napari figures there can deadlock the whole application.
+    # A caller off the main thread can never render here, so it returns before
+    # Qt is imported at all: the web server runs report jobs on worker threads
+    # and must stay free of Qt.
+    import threading
+
+    if threading.current_thread() is not threading.main_thread():
+        return []
+
     try:
         from qtpy.QtCore import QThread
         from qtpy.QtWidgets import QApplication
     except Exception:
         return []
 
-    # QWidget/OpenGL creation is only legal on the QApplication thread. The
-    # automatic-analysis worker already writes Qt-free volume montages; trying
-    # to add optional napari figures there can deadlock the whole application.
     app = QApplication.instance()
     if app is not None and QThread.currentThread() != app.thread():
         return []
     if app is None:
-        import threading
-
-        if threading.current_thread() is not threading.main_thread():
-            return []
         app = QApplication(["volume-render"])
 
     try:

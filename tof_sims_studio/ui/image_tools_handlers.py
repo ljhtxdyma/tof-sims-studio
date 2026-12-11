@@ -11,6 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from tof_sims_studio.core.operation_record import OperationIssue
+from tof_sims_studio.ui.i18n import Literal
 
 
 class ImageToolsMixin:
@@ -348,7 +349,7 @@ class ImageToolsMixin:
             distance_label = "Distance (px)"
         self._depth_panel.set_log_scale(False)
         self._depth_panel.plot_spectrum(
-            distances, intensities, title=self._tr("Linescan")
+            distances, intensities, title="Linescan"
         )
         self._depth_panel.set_axis_labels(distance_label, "Intensity (counts)")
         self._show_main_view("profiles")
@@ -448,7 +449,7 @@ class ImageToolsMixin:
                 self._depth_panel.set_log_scale(False)
                 self._depth_panel.plot_spectrum(
                     cycles, result.series.counts_by_cycle.astype(float),
-                    title=self._tr("XZ Cross-Section") + f" — {result.ion_label}",
+                    title=["XZ Cross-Section", Literal(f" — {result.ion_label}")],
                 )
                 self._depth_panel.set_axis_labels(x_label, "Intensity (counts)")
             self._status_bar.showMessage(self._tr("Cross-section complete"))

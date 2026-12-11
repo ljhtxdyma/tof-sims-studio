@@ -22,6 +22,7 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
+from tof_sims_studio.core.annotation.calibration import apply_sqrt_mass_model
 from tof_sims_studio.core.annotation.calibration_list import (
     load_calibration_list,
     save_calibration_list,
@@ -97,7 +98,7 @@ class MassCalibrationDialog(QDialog):
             self.spectrum_panel.plot_spectrum(
                 axis,
                 counts,
-                title=self._tr("Calibration reference spectrum"),
+                title="Calibration reference spectrum",
             )
         splitter.addWidget(self.spectrum_panel)
 
@@ -475,12 +476,11 @@ class MassCalibrationDialog(QDialog):
     @staticmethod
     def _predict_mass(fit, observed: float) -> float:
         """Evaluate the documented model without mutating an instrument adapter."""
-        root = max(
-            float(fit.sqrt_slope) * np.sqrt(max(float(observed), 0.0))
-            + float(fit.sqrt_intercept),
-            0.0,
+        return float(
+            apply_sqrt_mass_model(
+                float(fit.sqrt_slope), float(fit.sqrt_intercept), observed
+            )
         )
-        return float(root**2)
 
     @staticmethod
     def _reference_mass_range(indexed_pairs) -> tuple[float, float]:
