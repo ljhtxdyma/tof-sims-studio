@@ -3,7 +3,7 @@ import { subscribeJobActivity } from '../async-state.js';
 import { t } from '../i18n.js';
 
 const terminal = new Set(['succeeded', 'failed', 'cancelled']);
-const kinds = new Set(['open', 'annotate', 'report', 'depth', 'depth_batch', 'volume', 'image', 'calibration', 'multivariate']);
+const kinds = new Set(['open', 'annotate', 'report', 'depth', 'depth_batch', 'volume', 'image', 'calibration', 'multivariate', 'comparison']);
 const reportStages = new Set(['report.qc', 'report.preparing', 'report.source_hash', 'report.spectrum',
   'report.annotation', 'report.ion_images', 'report.figures', 'report.volumes', 'report.pca', 'report.kmeans',
   'report.metadata', 'report.reference', 'report.provenance', 'report.pdf', 'report.pptx', 'report.html', 'report.publishing']);

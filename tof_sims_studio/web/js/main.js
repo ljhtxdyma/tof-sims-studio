@@ -14,6 +14,7 @@ import * as imagesView from './views/images.js';
 import * as profilesView from './views/profiles.js';
 import * as volumeView from './views/volume.js';
 import * as qcView from './views/qc.js';
+import * as compareView from './views/compare.js';
 import * as systemView from './views/system.js';
 
 const VIEW_ICONS = {
@@ -23,6 +24,7 @@ const VIEW_ICONS = {
   profiles: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 20V3M3 20h18"/><path d="M5 16c3 0 4-9 7-9s4 5 7 5" /></svg>',
   '3d': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9L12 2z"/><path d="M12 11L4 6.5M12 11l8-4.5M12 11v9"/></svg>',
   qc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>',
+  compare: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 19h16"/><path d="M6 15c3-7 4 2 7-4s4 5 6-5"/></svg>',
   system: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/><circle cx="7" cy="7.5" r="1" fill="currentColor"/><circle cx="7" cy="17.5" r="1" fill="currentColor"/></svg>',
 };
 
@@ -33,6 +35,7 @@ const views = {
   profiles: profilesView,
   '3d': volumeView,
   qc: qcView,
+  compare: compareView,
   system: systemView,
 };
 
@@ -88,6 +91,7 @@ function orderViews() {
     profiles: 'view.profiles',
     '3d': 'view.3d',
     qc: 'view.qc',
+    compare: 'view.compare',
     system: 'view.system',
   };
 }
@@ -95,7 +99,7 @@ function orderViews() {
 function mountView() {
   if (currentView && currentView.unmount) currentView.unmount();
   viewHost().innerHTML = '';
-  if (!store.dataset && store.view !== 'system') {
+  if (!store.dataset && store.view !== 'system' && store.view !== 'compare') {
     currentView = null;
     viewHost().appendChild(buildIntro());
     return;

@@ -136,9 +136,9 @@ let fixtureId = 0;
 test('empty scientific views retain the welcome workflow after tab navigation', async () => {
   const f = await fixture();
   f.reads[0].resolve(null); await tick();
-  for (const view of ['peaks', 'images', 'profiles', '3d', 'qc', 'system', 'spectrum']) {
+  for (const view of ['peaks', 'images', 'profiles', '3d', 'qc', 'compare', 'system', 'spectrum']) {
     f.store.set({ view });
-    if (view === 'system') continue;
+    if (view === 'system' || view === 'compare') continue;
     assert.match(f.node('view-host').children.at(-1).innerHTML, /intro-step/);
   }
 });
@@ -437,7 +437,7 @@ test('tabs retain their nodes and keyboard focus while exposing one tab stop and
   const f = await fixture();
   f.reads[0].resolve({ name: 'sample', source_path: 'A.raw', polarity: 'positive' }); await tick();
   const tabs = f.node('view-tabs').children.slice();
-  assert.equal(tabs.length, 7);
+  assert.equal(tabs.length, 8);
   assert.equal(tabs.filter((tab) => tab.tabIndex === 0).length, 1);
   assert.equal(f.node('view-host').attrs['aria-labelledby'], 'view-tab-spectrum');
   let prevented = false;
@@ -450,9 +450,9 @@ test('tabs retain their nodes and keyboard focus while exposing one tab stop and
   assert.equal(tabs[0].tabIndex, -1); assert.equal(tabs[1].tabIndex, 0);
   assert.equal(f.node('view-host').attrs['aria-labelledby'], 'view-tab-peaks');
   key(tabs[1], 'End'); assert.equal(f.store.view, 'system');
-  key(tabs[6], 'ArrowRight'); assert.equal(f.store.view, 'spectrum');
+  key(tabs[7], 'ArrowRight'); assert.equal(f.store.view, 'spectrum');
   key(tabs[0], 'ArrowLeft'); assert.equal(f.store.view, 'system');
-  key(tabs[6], 'Home'); assert.equal(f.store.view, 'spectrum');
+  key(tabs[7], 'Home'); assert.equal(f.store.view, 'spectrum');
   assert.equal(tabs[0].listeners.get('click').length, 1);
 });
 
