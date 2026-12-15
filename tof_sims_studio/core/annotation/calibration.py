@@ -19,6 +19,25 @@ import numpy as np
 from tof_sims_studio.core.annotation.formula import formula_mass
 
 
+def apply_sqrt_mass_model(
+    sqrt_slope: float, sqrt_intercept: float, mass: float | np.ndarray
+) -> float | np.ndarray:
+    """Map observed mass(es) onto the calibrated scale with the sqrt model.
+
+    The single definition of ``sqrt(m_exact) = slope * sqrt(m_observed) +
+    intercept``; every caller (fit objects, dialogs, audit rows) goes through it
+    so the displayed and the applied calibration cannot drift apart.
+    """
+    arr = np.asarray(mass, dtype=np.float64)
+    root = np.clip(
+        sqrt_slope * np.sqrt(np.clip(arr, 0.0, None)) + sqrt_intercept, 0.0, None
+    )
+    out = root**2
+    if np.ndim(mass) == 0:
+        return float(out)
+    return out
+
+
 @dataclass(frozen=True)
 class CalibrationReference:
     """One auditable reference point used by a mass-calibration fit.
@@ -53,16 +72,7 @@ class MassCalibrationFit:
 
     def apply(self, mass: float | np.ndarray) -> float | np.ndarray:
         """Map an observed mass (or array) onto the calibrated mass scale."""
-        arr = np.asarray(mass, dtype=np.float64)
-        root = np.clip(
-            self.sqrt_slope * np.sqrt(np.clip(arr, 0.0, None)) + self.sqrt_intercept,
-            0.0,
-            None,
-        )
-        out = root ** 2
-        if np.ndim(mass) == 0:
-            return float(out)
-        return out
+        return apply_sqrt_mass_model(self.sqrt_slope, self.sqrt_intercept, mass)
 
     @property
     def max_abs_residual_ppm(self) -> float:

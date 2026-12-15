@@ -60,6 +60,12 @@
 | `web_e2e/extended.mjs` | 响应式、交互、格式、模型可用性/真实模型/受控重试等扩展案例 | `--cases responsive,interactions,formats` 等；真实模型需显式 live 模式和可用本地模型。数值、布局和模型证据分开保存。 |
 | `web_e2e/followup.mjs` | 峰编辑、审阅报告、多变量与候选复核流程 | `--cases curation,multivariate` 或显式 live 的 `candidate_review`；会修改专用服务的当前状态并写导出/模型证据。 |
 | `web_e2e/spectral_workbench.mjs` | 公式/同位素/参考匹配与独立子谱、导出、失效结果检查 | `--cases spectral_tools,subspectra`；保存 CSV/audit、API 与浏览器证据。当前粗立方体与校准显示谱的质量轴语义分别验证。 |
+| `web_e2e/depth_volume_controls.mjs` | 深度与三维视口的真实指针/控件回归 | 随深度/三维工作流调用；只读专用服务，截图写 runner 输出目录；无独立入口。 |
+| `web_e2e/image_view_retention.mjs` | 已完成科学结果的控件/指针回归与换样后的保留检查 | 随表面/成像流程调用；保存截图与 API 证据；无独立入口。 |
+| `web_e2e/report_progress.mjs` | 报告传输的受控延迟/失败注入 | 只在专用测试页控制报告传输，下一步恢复真实 API 并生成真实 HTML 包；注入不等于真实故障。 |
+| `web_e2e/researcher_feedback.mjs` | 任务反馈等受控界面状态检查 | 与真实 RAW 科学检查分开调用；保存截图；无独立入口。 |
+| `web_e2e/session_integrity.mjs` | 会话快照、换样冲突与恢复的真实浏览器场景 | `scripts/web_e2e/session_integrity.mjs`；合成 RAW 是真实解析/分析证据，传输与终态故障逐项具名注入。 |
+| `web_e2e/volume_sparse_render.mjs` | 稀疏体渲染的真实 WebGL 截图回归（单个计数与 2000 计数体素并存） | 仅在独立 E2E 页、真实深度体加载完成后调用；无独立入口。 |
 
 ## 修改脚本时
 

@@ -89,7 +89,14 @@ def test_roundoff_guard_preserves_resolvable_low_abundance_composition():
 
     data = np.tile([1., 1e-30], (12, 1))
     data[:, 1] *= np.linspace(1., 1.01, 12)
-    _validate_embedding_data(_tic_normalize(data), "test")
+    normalized = _tic_normalize(data)
+
+    _validate_embedding_data(normalized, "test")
+    # The guard must accept this data on its own merits: every row stays on the
+    # unit scale and the low-abundance channel keeps its relative spread rather
+    # than being clamped away by the roundoff comparison.
+    np.testing.assert_allclose(normalized.sum(axis=1), 1.0)
+    assert np.ptp(normalized[:, 1]) > 0
 
 
 def test_mcr_reconstructs_a_known_nonnegative_two_component_mixture():

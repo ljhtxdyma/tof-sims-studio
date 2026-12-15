@@ -6,7 +6,7 @@ import pytest
 from tof_sims_studio.core.annotation.formula import formula_mass
 from tof_sims_studio.pipeline.peak_annotation import _apply_lock_mass_calibration
 
-RAW = pathlib.Path("Examples/009_TOF_Pos_Sample_led-Sapphire.raw")
+RAW = pathlib.Path(__file__).resolve().parents[2] / "Examples/009_TOF_Pos_Sample_led-Sapphire.raw"
 
 
 def _peak(mass, intensity, index):

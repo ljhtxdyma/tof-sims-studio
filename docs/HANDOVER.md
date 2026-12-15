@@ -16,7 +16,7 @@
 **TOF-SIMS Studio**：面向 PHI nanoTOF RAW 数据的本地科学分析平台，对标商用软件 PHI TOF-DR，产品定位是"AI 集成的本地数据自动分析平台"。
 
 - **双前端 + CLI**：**Web UI（当前主推）**= `server/`（FastAPI 任务 API）+ `web/`（无构建 ES Modules 前端）；Qt 桌面 GUI（`ui/`，napari/matplotlib）保持完整可用；CLI（analyze/profile/serve 等）。
-- **本地 LLM 顾问**：通过 LM Studio 做物种建议，质量由确定性引擎校验。历史真实模型验证使用 `qwen3.8-27b-uncensored-hauhaucs-aggressive-mtp`，不能与 §6 中的官方模型混称；具体回复见 `.validation/full_audit/llm/live_api.json`。本次服务是否可用以 PROJECT_STATUS 最新记录为准。
+- **本地 LLM 顾问**：通过 LM Studio 做物种建议，质量由确定性引擎校验。历史真实模型验证使用 `qwen3.8-27b-uncensored-hauhaucs-aggressive-mtp`，不能与 §6 中的官方模型混称；该次具体回复文件未随快照保留，§9 快照内 `full_audit/llm/` 只剩 `audit_summary.md`。本次服务是否可用以 PROJECT_STATUS 最新记录为准。
 - 正式产品源码为 `tof_sims_studio/`，回归测试为 `tests/`。动态规模与测试证据以 `docs/PROJECT_STATUS.md` 为准；全目录清点使用 `scripts/workspace_inventory.py`。
 - `Examples/`（~2000 个真实 RAW + TOF-DR 参考导出）、`cross-section/`（钙钛矿深度数据 + 用户手工报告）、`reference/` 是只读验证资产，**不是**产品源码，不要索引、不要改动。
 - `RAWHeaderViewer/` 是独立零依赖小工具，不属于主程序。
@@ -131,10 +131,10 @@ Web 手动校准和 JSON 列表导入导出已实现；当前工作流见 `WORKF
 ## 9. 验证与证据资产
 
 - **历史证据导出快照（2026-11-28 核实）**：本机 `.validation/archive/validation_reports_20261111/` 是旧 `.validation/` 的一份导出快照（文件时间均为 2026-11-11；22 个批次目录 + 53 个根目录文件，共 477 个文件、18,701,589 字节）。下文及 PROJECT_STATUS 所引的 `.validation/<批次>/`、`.validation/audit_*.png`、`.validation/full_flow_demo.mp4` 等路径已不在原位，先到这个目录下按原相对路径查找（快照只是部分导出，未必每条都能找到）；例如录屏在 `.validation/archive/validation_reports_20261111/full_flow_demo.mp4`。快照不含 10 月 11 日之后的批次（见 §8.6），也不是 `.validation/` 的完整副本。它属于本机证据，永不提交。
-- Web E2E：`scripts/test_web.ps1 -StartServer`，源码 `scripts/web_e2e/`；执行前 `npm ci`，使用本机 Edge。当前证据位置见 PROJECT_STATUS；旧 `.validation/web_audit/` 为历史截图，`.validation/web_reports/` 为报告包。
+- Web E2E：`scripts/test_web.ps1 -StartServer`，源码 `scripts/web_e2e/`；执行前 `npm ci`，使用本机 Edge。当前证据位置见 PROJECT_STATUS；`.validation/web_reports/` 为报告包；旧 `.validation/web_audit/` 历史截图已不在本机，也不在 §9 的导出快照内。
 - 新增交互回归：`--cases curation,multivariate`；实际本地模型复核使用 `--cases candidate_review --llm-mode live`。均需独立服务。窗口启动器通过 `/api/health` 校验应用、版本协议和来源目录，拒绝复用其他服务，默认端口的日志在 `.logs/tof_sims_web_8765.log`。
 - 谱图工具与子谱回归：`scripts/test_web.ps1 -StartServer -Cases spectral_tools,subspectra`，先跑公式工具可验证未加载数据的计算。真实 RAW 对值、浏览器截图和本轮完整门禁位置见 `PROJECT_STATUS.md`。
-- Qt 侧：`.validation/full_flow_demo.mp4`（全流程录屏）、`.validation/audit_*.png`、`ui_full_audit.py`/`ui_full_flow_recording.py`。
+- Qt 侧：全流程录屏 `full_flow_demo.mp4`、`audit_*.png`、`ui_full_audit.py`/`ui_full_flow_recording.py`，均只在 §9 的导出快照内（原 `.validation/` 路径已不保留）。
 - 深度对照证据：`cross-section/Depth-Profile/`（官方导出）vs `summarize_depth_windows`（PROJECT_STATUS 有逐离子比值/相关性表）。
 - 与 TOF-DR 的逐项比对：`docs/TOF_DR_BACKEND_AUDIT.md`；RAW 二进制逆向：`docs/phi_raw_format_forensics.md`；官方 UI 取证：`docs/TOF_DR_UI_WORKFLOW_REVIEW.md` + `Examples/tof-dr-process/` 截图。
 

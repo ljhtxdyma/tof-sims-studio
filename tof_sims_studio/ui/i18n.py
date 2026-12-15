@@ -6,6 +6,16 @@ DEFAULT_LANGUAGE = "en"
 SUPPORTED_LANGUAGES = ("en", "zh_CN")
 
 
+class Literal(str):
+    """A composed-text segment that must never be translated.
+
+    Titles built from several parts (translated labels plus sample-specific
+    text) cannot be recovered from a rendered string, so callers pass the
+    parts instead: plain ``str`` segments are translatable sources, ``Literal``
+    segments are passed through unchanged.
+    """
+
+
 _ZH_CN: dict[str, str] = {
     "Annotation cancelled": "校准与标注已取消",
     "Only dataset metadata was imported; no dense spectrum cube is available.": "仅导入了数据集元数据，尚无稠密谱图数据立方体。",
@@ -1407,9 +1417,35 @@ _ZH_CN: dict[str, str] = {
     "Selected": "已选择",
     "candidate(s)": "个候选",
     "no candidate within 50 mamu": "50 mamu 范围内无候选",
+    "Depth axis reset to sputter time / cycle": "深度轴已重置为溅射时间 / 循环",
+    "TOF-SIMS Data (*.raw *.imzML *.h5 *.hdf5 *.npz);;RAW Files (*.raw);;imzML Files (*.imzML);;3D Volumes (*.h5 *.hdf5 *.npz);;All Files (*)": "TOF-SIMS 数据 (*.raw *.imzML *.h5 *.hdf5 *.npz);;RAW 文件 (*.raw);;imzML 文件 (*.imzML);;3D 体数据 (*.h5 *.hdf5 *.npz);;所有文件 (*)",
 }
 
-_REVERSE_ZH_CN = {translated: source for source, translated in _ZH_CN.items()}
+
+def _build_reverse(translations: dict[str, str]) -> tuple[dict[str, str], frozenset[str]]:
+    """Map each Chinese value back to its English source.
+
+    Several English sources legitimately share one Chinese translation
+    ("Failed"/"FAILED" -> 失败). A last-writer reverse map would silently answer
+    with the wrong English source for those, so only unambiguous values are
+    reversible and the ambiguous ones are reported instead of guessed.
+    """
+    sources_by_translation: dict[str, list[str]] = {}
+    for source, translated in translations.items():
+        sources_by_translation.setdefault(translated, []).append(source)
+    reverse = {
+        translated: sources[0]
+        for translated, sources in sources_by_translation.items()
+        if len(sources) == 1
+    }
+    ambiguous = frozenset(
+        translated for translated, sources in sources_by_translation.items()
+        if len(sources) > 1
+    )
+    return reverse, ambiguous
+
+
+_REVERSE_ZH_CN, AMBIGUOUS_REVERSE_KEYS = _build_reverse(_ZH_CN)
 
 
 def normalize_language(language: str | None) -> str:
@@ -1426,7 +1462,11 @@ def normalize_language(language: str | None) -> str:
 
 
 def source_text(text: str) -> str:
-    """Map localized text back to the English source key when possible."""
+    """Map localized text back to the English source key when possible.
+
+    Values shared by several English sources are returned unchanged rather
+    than resolved to an arbitrary one; see ``AMBIGUOUS_REVERSE_KEYS``.
+    """
     return _REVERSE_ZH_CN.get(text, text)
 
 

@@ -162,7 +162,9 @@ if __name__ == "__main__":
 
     # --- optional render (matplotlib) -------------------------------------
     try:
-        import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
         from scipy.ndimage import gaussian_filter
         START, CUT = 1, min(130, n_cycles - 1)               # skip surface cycle 0; truncate substrate
         im = gaussian_filter(img[START:CUT + 1].astype(float), 0.8)
@@ -170,9 +172,12 @@ if __name__ == "__main__":
         plt.figure(figsize=(3, 6))
         plt.imshow(im, cmap="coolwarm", aspect="auto",
                    extent=[0, img.shape[1] * px_um, CUT, START], vmin=0, vmax=1)
-        plt.xlabel("X (µm)"); plt.ylabel("sputter cycle (depth →)"); plt.title("I⁻")
+        plt.xlabel("X (µm)")
+        plt.ylabel("sputter cycle (depth →)")
+        plt.title("I⁻")
         plt.colorbar(label="normalized intensity")
-        plt.tight_layout(); plt.savefig("cross_section_demo.png", dpi=130)
+        plt.tight_layout()
+        plt.savefig("cross_section_demo.png", dpi=130)
         print("saved cross_section_demo.png")
     except Exception as e:
         print("render skipped:", e)

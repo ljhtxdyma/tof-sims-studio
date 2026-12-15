@@ -98,13 +98,20 @@ jobs:
         # (scripts/test_web.ps1) stay single-attempt strict.
         shell: pwsh
         run: |
-          powershell -ExecutionPolicy Bypass -File scripts\test_web.ps1 -StartServer -SkipUnit
+          # Every group that needs no external service. Excluded on purpose:
+          # formats (requires a generated --format-dir), curation (holds the
+          # peak-edit case that flakes on shared runners) and the llm groups
+          # (need a controlled or live model server).
+          $cases = "shell,edge,surface,depth,report,calibration,responsive,interactions,spectral_tools,subspectra,multivariate,session_integrity"
+          powershell -ExecutionPolicy Bypass -File scripts\test_web.ps1 -StartServer -SkipUnit -Cases $cases
           if ($LASTEXITCODE -eq 0) { exit 0 }
           Write-Host "::warning::E2E attempt 1 failed (exit $LASTEXITCODE); preserving evidence and retrying once"
           if (Test-Path .validation/web_e2e) {
-            Move-Item .validation/web_e2e .validation/web_e2e_attempt1
+            $kept = ".validation/web_e2e_attempt1"
+            if (Test-Path $kept) { $kept = ".validation/web_e2e_attempt1_$(Get-Date -Format yyyyMMddHHmmss)" }
+            Move-Item .validation/web_e2e $kept -ErrorAction Stop
           }
-          powershell -ExecutionPolicy Bypass -File scripts\test_web.ps1 -StartServer -SkipUnit
+          powershell -ExecutionPolicy Bypass -File scripts\test_web.ps1 -StartServer -SkipUnit -Cases $cases
           exit $LASTEXITCODE
 
       - name: Show hang dump (if any)

@@ -79,7 +79,7 @@ from tof_sims_studio.ui.roi_crop_dialog import prompt_roi_crop_options
 from tof_sims_studio.ui.views.spectrum_view import SpectrumView
 from tof_sims_studio.ui.views.peaks_view import PeaksView
 from tof_sims_studio.ui.views.canvas_host_view import CanvasHostView
-from tof_sims_studio.ui.i18n import normalize_language, translate
+from tof_sims_studio.ui.i18n import Literal, normalize_language, translate
 from tof_sims_studio.workers.auto_analysis_worker import (
     AutoAnalysisWorker,
     PluginHealthWorker,
@@ -1566,7 +1566,7 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
             annotation.mass_axis,
             annotation.intensity,
             self._annotated_peaks,
-            title=self._tr("Calibrated total spectrum"),
+            title="Calibrated total spectrum",
         )
         if self._peak_list is not None:
             self._saturation_suspect_masses = self._saturation_suspects_from(
@@ -1661,6 +1661,8 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
         controller_axis_sync: str = "Not checked",
     ) -> OperationRecord:
         """Convert lock-mass output into a persistent, row-level audit result."""
+        from tof_sims_studio.core.annotation.calibration import apply_sqrt_mass_model
+
         applied = calibration.get("status") == "applied"
         slope = calibration.get("sqrt_slope")
         intercept = calibration.get("sqrt_intercept")
@@ -1676,8 +1678,7 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
         def calibrated_mass(observed: float) -> float:
             if not has_fit:
                 return observed
-            root = max(slope_value * np.sqrt(max(observed, 0.0)) + intercept_value, 0.0)
-            return float(root**2)
+            return float(apply_sqrt_mass_model(slope_value, intercept_value, observed))
 
         evidence_rows: list[tuple[object, ...]] = []
         for included, entry in (
@@ -1936,7 +1937,7 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
                     self._spec_mass_axis,
                     self._spec_intensity,
                     self._annotated_peaks,
-                    title=self._tr("Calibrated total spectrum"),
+                    title="Calibrated total spectrum",
                 )
                 home_xlim, home_ylim = self._spectrum_panel.home_limits
                 restore_xlim = (
@@ -2944,9 +2945,9 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
         # Mark heuristic interface candidates; they are not confirmed layers.
         interfaces = detect_interfaces(curve, depth_axis=x_axis)
         segmentation = getattr(summary, "segmentation", {}) or {}
-        title = f"{self._tr('Depth profile')}: {label}"
+        title_parts: list[str | Literal] = ["Depth profile", Literal(f": {label}")]
         if segmentation.get("status") == "estimated":
-            title += f" - {self._tr('Estimated cycle segmentation')}"
+            title_parts += [Literal(" - "), "Estimated cycle segmentation"]
             self._status_bar.showMessage(
                 self._tr("Cycle boundaries are estimated, not measured.")
             )
@@ -2978,7 +2979,7 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
             self._depth_curve_requests.append(request)
         else:
             entry["color"] = "#0b76b7"
-            self._depth_panel.plot_spectrum(x_axis, curve, title=title)
+            self._depth_panel.plot_spectrum(x_axis, curve, title=title_parts)
             self._label_depth_curve_end(label, "#0b76b7")
             self._depth_curve_entries = [entry]
             self._depth_curve_requests = [request]
@@ -3837,7 +3838,7 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
         self._depth_panel.plot_spectrum(
             x_axis,
             y_axis,
-            title=f"{self._tr('Depth profile')}: {label}",
+            title=["Depth profile", Literal(f": {label}")],
             color="#0b6fa4",
         )
         self._depth_panel.set_axis_labels("Cycle / slice", "Intensity (counts)")
@@ -4482,16 +4483,16 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
                     )
                 )
         else:
+            from tof_sims_studio.core.annotation.calibration import apply_sqrt_mass_model
             from tof_sims_studio.core.annotation.formula import formula_mass
 
             for observed, formula in pairs:
                 exact = float(formula_mass(formula))
-                root = max(
-                    float(fit.sqrt_slope) * np.sqrt(max(observed, 0.0))
-                    + float(fit.sqrt_intercept),
-                    0.0,
+                calibrated = float(
+                    apply_sqrt_mass_model(
+                        float(fit.sqrt_slope), float(fit.sqrt_intercept), observed
+                    )
                 )
-                calibrated = float(root**2)
                 residual_da = exact - calibrated
                 residual_ppm = residual_da / exact * 1.0e6 if exact else 0.0
                 evidence_rows.append(
@@ -4521,7 +4522,7 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
                 self._spectrum_panel.plot_spectrum(
                     self._spec_mass_axis,
                     self._spec_intensity,
-                    title=self._tr("Recalibrated spectrum"),
+                    title="Recalibrated spectrum",
                 )
             self._update_action_states()
 
@@ -4839,7 +4840,7 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
                 self._spectrum_panel.plot_spectrum(
                     self._spec_mass_axis,
                     self._spec_intensity,
-                    title=self._tr("Total Spectrum (all cycles, streamed)"),
+                    title="Total Spectrum (all cycles, streamed)",
                 )
             self._finish_task_progress()
             self._update_action_states()
@@ -5098,7 +5099,7 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
             self._spectrum_panel.plot_spectrum(
                 dataset.mass_axis,
                 total_spec,
-                title=self._tr("Total Spectrum"),
+                title="Total Spectrum",
             )
 
         # TIC ion-image viewer. napari/OpenGL can be unavailable on some user
@@ -5220,7 +5221,7 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
             self._spectrum_panel.plot_spectrum(
                 dataset.mass_axis,
                 total_spec,
-                title=self._tr("Total Spectrum"),
+                title="Total Spectrum",
             )
 
     # --- Interactive analysis ---
@@ -5235,7 +5236,7 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
         self._spec_intensity = np.asarray(spectrum, dtype=float)
         self._spectrum_panel.plot_spectrum(
             dataset.mass_axis, spectrum,
-            title=f"{self._tr('Pixel')} ({x}, {y}) - {self._tr('cycle')} {cycle}",
+            title=["Pixel", Literal(f" ({x}, {y}) - "), "cycle", Literal(f" {cycle}")],
             color="red",
         )
         self._show_main_view("spectrum")
@@ -5575,7 +5576,7 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
                     self._spec_mass_axis,
                     self._spec_intensity,
                     self._annotated_peaks,
-                    title=self._tr("Calibrated total spectrum"),
+                    title="Calibrated total spectrum",
                 )
         self._candidates = []
         self._selected_peak_mass = None

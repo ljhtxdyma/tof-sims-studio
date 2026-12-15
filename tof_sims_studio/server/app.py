@@ -825,7 +825,7 @@ def create_app(state: ServerState | None = None, jobs: JobManager | None = None)
             progress(1.0, "Done")
             return result
 
-        job_id = bundle.jobs.submit("llm-suggest", work, label="llm suggest")
+        job_id = bundle.jobs.submit("llm-suggest", work, label="llm suggest", blocking=True)
         return {"job_id": job_id}
 
     @app.post("/api/llm/review", response_model=None)
@@ -855,7 +855,7 @@ def create_app(state: ServerState | None = None, jobs: JobManager | None = None)
             progress(1.0, "Done")
             return result
 
-        job_id = bundle.jobs.submit("llm-review", work, label="llm review")
+        job_id = bundle.jobs.submit("llm-review", work, label="llm review", blocking=True)
         return {"job_id": job_id}
 
     # -- filesystem browsing (read-only, for the Open dialog) -----------------

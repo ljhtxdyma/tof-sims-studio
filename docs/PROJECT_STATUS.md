@@ -1,8 +1,22 @@
 # Project Status
 
-最后更新：2026-11-28
+最后更新：2026-12-10
 
 本文件是唯一动态项目状态记录。架构和规则以 `ARCHITECTURE.md`、根目录 `AGENTS.md` 与 `CONTRIBUTING.md` 为准。
+
+## 接管审阅与门禁诚实性修复（2026-12-10）
+
+新接手者对全工作区做了一次完整审阅（产品源码、测试、脚本与 CI、打包、文档、独立工具与只读资产）。确认属实的缺陷已修复并附聚焦测试，改动在分支 `codex/takeover-fixes-20261210`，尚未合入 `main`。
+
+- **产品缺陷**：组合标题不跟随语言切换（标题改为分段模型，`Literal` 标记字面段，渲染时再翻译）；i18n 反向表不再把 48 个歧义中文值解析成任意英文源，且全部标题调用点改为直接传英文源；补注册两处缺失的中文键；LLM 作业改为"主池排队 + 认领后交接独立线程池"，取消即时生效且不再占用共享池（保留"排队中被取消则绝不调用模型"的既有保证）；报告路径在非主线程时不再 import Qt；Qt 三处重复的 √m 校准实现改为调用 `core.annotation.calibration.apply_sqrt_mass_model`；删除无引用的 `SpectrumPanel.clear_window_bounds`。
+- **门禁与脚本**：`quality.ps1` 在用户未设置时默认 `NUMBA_DISABLE_JIT=1`（本机不设会在收集阶段直接失败）；ruff 与 compileall 范围扩到两个此前被排除的受跟踪 Python 文件（`cross-section/phi_cross_section_reference.py` 的 5 处 E702 已修，`RAWHeaderViewer/raw_header_cli.py` 通过）；`smoke_gui.py` 不再把从未执行的步骤改写为 ok，`skipped (not reached)` 分支恢复有效。
+- **测试**：新增 i18n 注册强制测试（全产品 `_tr`/`translate` 的字面量必须双注册，已据此补上文件对话框过滤器）；4 个测试的 `Examples/` 路径改为与当前工作目录无关（原先从其他目录运行会静默跳过真实数据测试）；`test_full_audit_imzml.py` 改为按路径加载夹具助手，不再依赖 `tests` 可导入。
+- **文档与打包**：ARCHITECTURE 的视图顺序（Peaks 为 Ctrl+2）与顶栏命令名（Open/Analyze）按代码改正；HANDOVER 三处已失效的证据指针改为如实描述；scripts/README 补 6 个 `web_e2e` 内部模块；PROJECT_INDEX 补 `tof_sims_studio/resources/`；`pyproject.toml` 声明此前只靠 napari 传递依赖的 `scikit-image`。
+- **独立工具**：`RAWHeaderViewer` 的 header 解析与产品读取器对齐（`=` 优先于 `:`、跳过 `[` 段落行），在 `009` 与 `001` 两份真实 RAW 上字段字典与产品完全一致（367 项），并修掉拖拽带空格路径失效的问题。
+- **CI 的 Web E2E 覆盖**：`ci.yml` 现在显式传入 12 组案例（shell、edge、surface、depth、report、calibration、responsive、interactions、spectral_tools、subspectra、multivariate、session_integrity），不再依赖默认 6 组；重试步骤保留两次证据，且目标目录已存在时改用带时间戳的名字，`Move-Item` 失败不再静默覆盖。仍排除：formats（需要预生成的 `--format-dir`）、curation（含在共享 runner 上偶发失败的峰编辑用例）、llm\* 与 candidate_review（需要受控或真实模型服务）。
+- **陈旧构建产物**：本地 `build/`（199 个文件、0 个受跟踪、`.gitignore` 覆盖）缺少 ion_report、cube_render、figure_captions 与两个 API 模块，从中构建会打出缺功能的 wheel；已删除，重新构建即可再生。
+- **本轮验证**：离屏全量（`NUMBA_DISABLE_JIT=1`、`QT_QPA_PLATFORM=offscreen`、`-m "not slow"`）**3102 passed / 54 skipped / 35 deselected**，exit 0，797.66 秒；ruff（含新增的两个文件）、compileall、前端 **643/643**、归属守卫 544 文件、元数据与文档治理 211 项均通过；Web E2E 用上述 12 组案例在本机跑出 **127 passed / 0 failed**（原默认 6 组为 61 项）。原生窗口 GL 证据本轮未重跑，CI 上的实际结果以 GitHub 运行记录为准。
+- **确认属实但本轮未改**：CI 以 `-SkipSlow` 运行且 `Examples/` 不在 Git，真实数据与厂商对照在 CI 上全部跳过，"CI 绿"不等于科学口径被验证；`cross-section/phi_cross_section_reference.py` 不检查极性且使用 8 位坐标掩码（方法参考文件，改动会改变参考本身）；`Examples/` 内出现生成的结果包与 2026-10 的新文件；`.logs/tof_sims_studio_startup.log` 仍记录旧解释器路径；报告提交时在全局锁内 deepcopy 标注（实测典型约 5 ms，最坏约 120 ms，仅在有手动峰编辑或手动校准时触发）。这些需要改变门禁范围、参考方法或用户数据处置，未在本轮处理。
 
 ## 全项目审阅与仓库整理（2026-11-28）
 

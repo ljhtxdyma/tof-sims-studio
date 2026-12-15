@@ -13,7 +13,18 @@ from matplotlib.patches import Rectangle
 from qtpy.QtCore import QTimer, Qt, Signal
 from qtpy.QtWidgets import QWidget, QVBoxLayout
 
-from tof_sims_studio.ui.i18n import normalize_language, source_text, translate
+from tof_sims_studio.ui.i18n import Literal, normalize_language, source_text, translate
+
+
+def _as_title_parts(title, default: str) -> list[str | Literal]:
+    """Normalize a title into translatable sources plus literal segments."""
+    if not title:
+        return [default]
+    if isinstance(title, Literal):
+        return [title]
+    if isinstance(title, str):
+        return [source_text(title)]
+    return list(title)
 
 
 class SpectrumPanel(QWidget):
@@ -48,7 +59,7 @@ class SpectrumPanel(QWidget):
         self._peak_selection_enabled = bool(peak_selection_enabled)
         self._x_minimum = None if x_minimum is None else float(x_minimum)
         self._default_title_source = source_text(str(title_source))
-        self._title_source = self._default_title_source
+        self._title_parts: list[str | Literal] = [self._default_title_source]
         self._title_context = ""
         self._x_label_source = source_text(str(x_label_source))
         self._y_label_source = source_text(str(y_label_source))
@@ -227,7 +238,7 @@ class SpectrumPanel(QWidget):
         self._isotope_lines = []
         self._isotope_texts = []
         self._overlay_lines = []
-        self._title_source = source_text(title) if title else self._default_title_source
+        self._title_parts = _as_title_parts(title, self._default_title_source)
         self._apply_axes_theme()
         line_color = "#0b76b7" if color == "blue" else color
         self._current_mass_axis = np.asarray(mass_axis, dtype=float)
@@ -272,7 +283,7 @@ class SpectrumPanel(QWidget):
         self._isotope_lines = []
         self._isotope_texts = []
         self._overlay_lines = []
-        self._title_source = source_text(title) if title else self._default_title_source
+        self._title_parts = _as_title_parts(title, self._default_title_source)
         self._apply_axes_theme()
         mass_axis = np.asarray(mass_axis, dtype=float)
         spectrum = np.asarray(spectrum, dtype=float)
@@ -354,7 +365,7 @@ class SpectrumPanel(QWidget):
         self._isotope_lines = []
         self._isotope_texts = []
         self._overlay_lines = []
-        self._title_source = self._default_title_source
+        self._title_parts = [self._default_title_source]
         self._apply_axes_theme()
         self._show_empty_state()
         self._apply_y_scale_limits(())
@@ -534,9 +545,9 @@ class SpectrumPanel(QWidget):
         self._isotope_texts = []
         self._canvas.draw_idle()
 
-    def set_title(self, title: str) -> None:
-        """Set the plot title."""
-        self._title_source = source_text(title)
+    def set_title(self, title) -> None:
+        """Set the plot title (a source string or composed parts)."""
+        self._title_parts = _as_title_parts(title, self._default_title_source)
         self._apply_axis_text()
         self._canvas.draw_idle()
 
@@ -603,17 +614,6 @@ class SpectrumPanel(QWidget):
             self._window_bound_lines[0].set_xdata([lo, lo])
             self._window_bound_lines[1].set_xdata([hi, hi])
         self._window_bounds_editable = bool(editable)
-        self._canvas.draw_idle()
-
-    def clear_window_bounds(self) -> None:
-        """Remove the integration-boundary lines and disable dragging."""
-        for line in self._window_bound_lines:
-            try:
-                line.remove()
-            except ValueError:
-                pass
-        self._window_bound_lines = []
-        self._window_bounds_editable = False
         self._canvas.draw_idle()
 
     def set_peak_marks_enabled(self, enabled: bool, *, max_marks: int = 15) -> None:
@@ -1007,7 +1007,10 @@ class SpectrumPanel(QWidget):
             fontsize=10,
             fontproperties=self._font_properties,
         )
-        title = f"{self._tr(self._title_source)}{self._title_context}"
+        title = "".join(
+            str(part) if isinstance(part, Literal) else self._tr(part)
+            for part in self._title_parts
+        ) + self._title_context
         self._ax.set_title(
             title,
             color="#123b63",

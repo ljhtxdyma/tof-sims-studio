@@ -90,7 +90,7 @@ def test_real_al_grid_has_no_duplicate_peaks():
     """Real near-empty Al-grid spectrum must not return duplicate-centroid peaks."""
     import pathlib
 
-    raw = pathlib.Path("Examples/data/20241015/004_Pos_Al grid.raw")
+    raw = pathlib.Path(__file__).resolve().parents[2] / "Examples/data/20241015/004_Pos_Al grid.raw"
     if not raw.exists():
         import pytest
 
