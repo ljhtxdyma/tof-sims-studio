@@ -1389,9 +1389,9 @@ class TestSessionStateIsolation:
 
     def test_no_override_still_uses_the_real_profile(self, monkeypatch):
         from tof_sims_studio import APP_NAME
-        from tof_sims_studio.ui import main_window
+        from tof_sims_studio.ui import session_state_handlers
 
-        settings_class = main_window.QSettings
+        settings_class = session_state_handlers.QSettings
         calls = []
 
         class SettingsSpy(settings_class):
@@ -1400,7 +1400,7 @@ class TestSessionStateIsolation:
                 super().__init__(*args, **kwargs)
 
         monkeypatch.delenv("TOF_SIMS_STUDIO_STATE_DIR", raising=False)
-        monkeypatch.setattr(main_window, "QSettings", SettingsSpy)
+        monkeypatch.setattr(session_state_handlers, "QSettings", SettingsSpy)
         window = MainWindow()
         assert calls == [(APP_NAME, APP_NAME)]
         assert window._state_root_override is None

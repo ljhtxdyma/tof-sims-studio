@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 import time
 import numpy as np
-from qtpy.QtCore import QSettings, QStandardPaths, Qt, QTimer
+from qtpy.QtCore import QStandardPaths, Qt, QTimer
 from qtpy.QtGui import QColor
 from qtpy.QtWidgets import (
     QDockWidget,
@@ -59,6 +59,8 @@ from tof_sims_studio.ui.help_dialogs import (
 )
 from tof_sims_studio.ui.image_tools_handlers import ImageToolsMixin
 from tof_sims_studio.ui.multivariate_handlers import MultivariateMixin
+from tof_sims_studio.ui.platform_handlers import PlatformHandlersMixin
+from tof_sims_studio.ui.session_state_handlers import SessionStateMixin
 from tof_sims_studio.ui.spectral_tools_handlers import SpectralToolsMixin
 from tof_sims_studio.ui.mass_calibration_dialog import MassCalibrationDialog
 from tof_sims_studio.ui.menu_builder import build_menus
@@ -99,7 +101,14 @@ def _is_depth_profile_memory_limit_message(message: str) -> bool:
     )
 
 
-class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateMixin):
+class MainWindow(
+    QMainWindow,
+    ImageToolsMixin,
+    SpectralToolsMixin,
+    MultivariateMixin,
+    PlatformHandlersMixin,
+    SessionStateMixin,
+):
     """TOF-SIMS Studio main window."""
 
     def __init__(
@@ -4347,92 +4356,6 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
         self._workflow_panel.mark_analysis_complete("failed")
         self._update_action_states()
 
-    def _plugin_health_dialog(self) -> None:
-        """Open the Platform dashboard view (repurposed from the old modal dialog).
-
-        Switches to the ``platform`` view and probes plugin runtimes if the
-        dashboard's plugin table is still in its placeholder state. Re-probing
-        on every menu open is avoided so an already-loaded report is preserved.
-        """
-        self._show_main_view("platform")
-        if self._platform_dashboard.plugin_table_is_empty():
-            self._run_plugin_health_probe()
-
-    def _run_plugin_health_probe(self) -> None:
-        """Spin up ``PluginHealthWorker`` and route the result into the dashboard.
-
-        Reuses the worker unchanged. Bound to the dashboard's
-        ``refresh_requested`` signal and to the Tools menu action.
-        """
-        if self._plugin_health_worker and self._plugin_health_worker.isRunning():
-            self._status_bar.showMessage(self._tr("Checking..."))
-            self._platform_dashboard.set_status_message(self._tr("Checking..."))
-            return
-        self._status_bar.showMessage(self._tr("Checking..."))
-        self._platform_dashboard.set_status_message(self._tr("Checking..."))
-        self._plugin_health_worker = PluginHealthWorker(self)
-        self._plugin_health_worker.result_ready.connect(self._show_plugin_health_report)
-        self._plugin_health_worker.error_occurred.connect(self._on_plugin_health_error)
-        self._plugin_health_worker.finished.connect(self._on_window_worker_finished)
-        self._plugin_health_worker.start()
-
-    def _show_plugin_health_report(self, report) -> None:
-        self._platform_dashboard.set_plugin_report(report)
-        self._platform_dashboard.set_status_message(self._tr("Plugin health check complete"))
-        self._status_bar.showMessage(self._tr("Plugin health check complete"))
-        available, total = self._platform_dashboard.plugin_summary()
-        missing = max(total - available, 0)
-        evidence_rows = tuple(
-            (
-                str(entry.get("plugin_id", "")),
-                str(entry.get("package_name", "") or ""),
-                "yes" if entry.get("available") else "no",
-                str(entry.get("version", "") or ""),
-                str(entry.get("adapter", "") or ""),
-                ", ".join(str(item) for item in entry.get("capabilities", []) or ()),
-                str(entry.get("message", "") or ""),
-            )
-            for entry in list(report)
-        )
-        self._publish_ui_record(
-            operation_key="plugin_health_check",
-            title="Plugin Health Check",
-            status="info" if missing else "success",
-            summary=f"Checked {total} optional plugin runtime(s); {available} available.",
-            parameters={"Refresh mode": "live environment probe"},
-            results={
-                "Available plugins": available,
-                "Missing plugins": missing,
-                "Total plugins": total,
-                "Enabled by default": 0,
-            },
-            evidence_columns=(
-                "Plugin",
-                "Package",
-                "Available",
-                "Version",
-                "Adapter",
-                "Capabilities",
-                "Message",
-            ),
-            evidence_rows=evidence_rows,
-            notes=(
-                "Optional plugins remain disabled by default until representative data validation.",
-            ),
-            provenance={"Source": "PluginHealthWorker", "Cache": "bypassed"},
-        )
-
-    def _on_plugin_health_error(self, message: str) -> None:
-        self._properties_panel.log(f"{self._tr('Plugin health check failed')}: {message}")
-        self._status_bar.showMessage(self._tr("Plugin health check failed"))
-        self._platform_dashboard.set_status_message(self._tr("Plugin health check failed"))
-        self._publish_failure(
-            operation_key="plugin_health_check",
-            title="Plugin Health Check",
-            message=message,
-            parameters={"Refresh mode": "live environment probe"},
-        )
-
     # --- Spectral tools: navigation / Mass Calculator / Isotopes / Compound ID ---
 
     def _on_calibration_dialog(self) -> None:
@@ -6652,105 +6575,3 @@ class MainWindow(QMainWindow, ImageToolsMixin, SpectralToolsMixin, MultivariateM
                 self._properties_panel.log(f"{self._tr('Viewer close failed')}: {exc}")
         self._save_session_state()
         super().closeEvent(event)
-
-    def _save_session_state(self) -> None:
-        """Persist lightweight session state for restore on next launch."""
-        if not self._persist_session_state:
-            return
-        self._settings.setValue("geometry", self.saveGeometry())
-        self._settings.setValue("window_state", self.saveState())
-        dataset = self._controller.dataset
-        if dataset is not None and dataset.metadata.source_path:
-            current = dataset.metadata.source_path
-            self._settings.setValue("last_file", current)
-            self._record_recent_file(current)
-        current_view = self._view_stack.currentIndex() if hasattr(self, "_view_stack") else 0
-        self._settings.setValue("last_view", current_view)
-        self._settings.setValue("sputter_rate_nm_per_s", self._depth_sputter_rate_nm_per_s)
-        self._settings.setValue("dead_time_ns", self._dead_time_ns)
-        self._refresh_recent_files()
-
-    def _open_settings(self) -> QSettings:
-        """Return the settings store, honouring a session-state override.
-
-        ``state_root`` / ``TOF_SIMS_STUDIO_STATE_DIR`` previously redirected only
-        the workspace directory while QSettings still wrote to the real user
-        profile. Anything driving the window with an override -- tests, scripted
-        captures -- therefore mutated the operator's own geometry, last file and
-        recent list. Scoping the settings file to the override makes the switch
-        isolate the whole session.
-        """
-        root = self._state_root_override
-        if root is None:
-            configured = os.environ.get("TOF_SIMS_STUDIO_STATE_DIR", "").strip()
-            root = Path(configured).expanduser().resolve() if configured else None
-        if root is None:
-            return QSettings(APP_NAME, APP_NAME)
-        try:
-            root.mkdir(parents=True, exist_ok=True)
-        except OSError:
-            return QSettings(APP_NAME, APP_NAME)
-        return QSettings(str(root / "session.ini"), QSettings.IniFormat)
-
-    def _record_recent_file(self, path_str: str) -> None:
-        """Promote *path_str* to the head of the recent list (max 8, unique).
-
-        Recording happened only on shutdown, so a file opened during a session
-        never appeared in Recent Files until the application was closed -- and a
-        crash lost it entirely. Recording at open time also keeps the no-data
-        page's shortcuts consistent with what the operator just did.
-        """
-        if not self._persist_session_state or not path_str:
-            return
-        recent = self._settings.value("recent_files", []) or []
-        recent = [str(path_str)] + [f for f in recent if f != path_str]
-        self._settings.setValue("recent_files", recent[:8])
-        self._refresh_recent_files()
-
-    def _refresh_recent_files(self) -> None:
-        """Rebuild the Recent Files submenu from QSettings."""
-        if not hasattr(self, "_recent_menu"):
-            return
-        self._recent_menu.clear()
-        recent = self._settings.value("recent_files", []) or []
-        # The guided no-data page mirrors the same list as one-click shortcuts.
-        # It is built after the menus, so tolerate an early refresh.
-        spectrum_view = getattr(self, "_spectrum_view", None)
-        if spectrum_view is not None:
-            spectrum_view.set_recent_files(
-                [str(entry) for entry in recent if Path(str(entry)).exists()]
-            )
-        if not recent:
-            action = self._recent_menu.addAction(self._tr("No recent files"))
-            action.setEnabled(False)
-            return
-        from qtpy.QtWidgets import QAction
-
-        for path_str in recent:
-            path = Path(path_str)
-            label = path.name if path.exists() else f"{path.name} ({self._tr('missing')})"
-            act = QAction(label, self)
-            act.triggered.connect(lambda _checked=False, p=path_str: self._open_recent_file(p))
-            self._recent_menu.addAction(act)
-
-    def _open_recent_file(self, path_str: str) -> None:
-        """Reopen a file from the Recent Files submenu."""
-        self._open_data_path(Path(path_str))
-
-    def _restore_session_state(self) -> None:
-        """Restore window geometry and reopen the last file on launch."""
-        if not self._persist_session_state:
-            return
-        geo = self._settings.value("geometry")
-        if geo is not None:
-            self.restoreGeometry(geo)
-        ws = self._settings.value("window_state")
-        if ws is not None:
-            self.restoreState(ws)
-        rate = self._settings.value("sputter_rate_nm_per_s", type=float)
-        if rate is not None and rate > 0:
-            self._depth_sputter_rate_nm_per_s = float(rate)
-        dt = self._settings.value("dead_time_ns", type=float)
-        if dt is not None and dt > 0:
-            self._dead_time_ns = float(dt)
-
