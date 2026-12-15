@@ -13,6 +13,7 @@ on:
     branches:
       - main
       - master
+  workflow_dispatch:
 
 jobs:
   repository:
@@ -142,4 +143,26 @@ jobs:
             .validation/web_e2e_attempt1
             .validation/test_hang_dump.log
           if-no-files-found: ignore
+
+  scientific:
+    # Real-data parity tests (RAW/ASC/DAT/event-window comparisons) need the
+    # private Examples/ and cross-section/raw/ assets, which are not in Git.
+    # The GitHub-hosted test job therefore runs quality.ps1 -SkipSlow and
+    # skips all 35 slow tests. Dispatch this job manually on a self-hosted
+    # Windows runner labelled tof-sims-data that has the local assets; see
+    # scripts/README.md and CONTRIBUTING.md.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, windows, tof-sims-data]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Real-data scientific parity gate
+        run: python scripts/scientific_gate.py
 
