@@ -257,7 +257,7 @@ tof_sims_studio/
 │   └── analysis_worker.py       Multivariate (PCA/KMeans/MCR)
 │
 └── ui/                          Qt instrument workbench
-    ├── main_window.py           MainWindow(QMainWindow + 3 Mixins): shell, 7 views,
+    ├── main_window.py           MainWindow(QMainWindow + 5 Mixins): shell, 7 views,
     │                            drag-drop open, cal chip, worker cleanup, session state
     ├── app_identity.py          Shared application identity helpers for Qt entry points
     ├── i18n.py                  Bilingual dictionary (en/zh_CN); every user-visible string is
@@ -282,6 +282,9 @@ tof_sims_studio/
     ├── subspectrum_dialog.py    Non-modal independent sub-spectrum window spawned from a
     │                            box-selected mass range (owns a plain spectrum only)
     ├── multivariate_handlers.py Mixin: PCA/KMeans/MCR dialogs + result rendering
+    ├── platform_handlers.py     Mixin: Platform view + plugin-health probe/report records
+    ├── session_state_handlers.py Mixin: QSettings isolation, geometry/recent files,
+    │                            sputter-rate/dead-time persistence and restore
     ├── platform_dashboard.py    Capability matrix + plugin health (System view)
     ├── qc_dashboard.py          QC report: calibration/confidence/intake/reference
     ├── peak_review_panel.py     Peak/candidate inspector with undo/redo

@@ -47,7 +47,7 @@ def isolated_ui_settings(tmp_path, monkeypatch):
     test-owned environment overrides continue to use their requested files.
     """
     from qtpy.QtCore import QSettings
-    from tof_sims_studio.ui import main_window
+    from tof_sims_studio.ui import main_window, session_state_handlers
 
     monkeypatch.delenv("TOF_SIMS_STUDIO_STATE_DIR", raising=False)
 
@@ -57,7 +57,9 @@ def isolated_ui_settings(tmp_path, monkeypatch):
                 args = (str(tmp_path / "native-profile.ini"), QSettings.IniFormat)
             super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr(main_window, "QSettings", IsolatedSettings)
+    # Settings creation moved into SessionStateMixin; patch the module that
+    # actually calls QSettings(APP_NAME, APP_NAME).
+    monkeypatch.setattr(session_state_handlers, "QSettings", IsolatedSettings)
     original_state_root = main_window.MainWindow._base_state_root
     monkeypatch.setattr(main_window.MainWindow, "_base_state_root", lambda self: (
         original_state_root(self)
