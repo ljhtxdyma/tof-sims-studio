@@ -5,8 +5,8 @@ import { apiGet, canvasHasPixels, idle, loadDataset, openPath, screenshot, selec
 
 export async function shell(context) {
   const { page, check } = context;
-  await check('seven navigation tabs render', async () => {
-    assert.equal(await page.locator('#view-tabs .view-tab').count(), 7);
+  await check('eight navigation tabs render', async () => {
+    assert.equal(await page.locator('#view-tabs .view-tab').count(), 8);
   });
   await check('navigation keyboard keeps focus and one tab stop with a named panel', async () => {
     const first = page.locator('#view-tabs .view-tab').first();

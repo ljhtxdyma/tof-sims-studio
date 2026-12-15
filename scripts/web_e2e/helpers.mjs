@@ -4,7 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 export const VIEW_LABELS = {
   spectrum: /^(Spectrum|谱图)$/, peaks: /^(Peaks|峰表)$/, images: /^(Images|成像)$/,
-  profiles: /^(Profiles|深度)$/, '3d': /^(3D|三维)$/, qc: /^QC$/, system: /^(System|系统)$/,
+  profiles: /^(Profiles|深度)$/, '3d': /^(3D|三维)$/, qc: /^QC$/,
+  compare: /^(Compare|对比)$/, system: /^(System|系统)$/,
 };
 
 export async function selectView(page, name) {

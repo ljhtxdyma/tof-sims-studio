@@ -87,6 +87,15 @@ export const api = {
   async multivariateContext(options = {}) { return request('/api/multivariate/context', options); },
   async multivariate(body) { return jsonPost('/api/multivariate', body); },
   async multivariateResult(options = {}) { return request('/api/multivariate/latest', options); },
+  async comparisonContext(options = {}) { return request('/api/comparison/context', options); },
+  async compareSamples(body, options = {}) { return jsonPost('/api/comparison', body, options); },
+  async comparisonResult(resultId, options = {}) {
+    const query = resultId ? `?${new URLSearchParams({ result_id: resultId })}` : '';
+    return request(`/api/comparison/latest${query}`, options);
+  },
+  comparisonCsvUrl(resultId) {
+    return `/api/comparison/export.csv?${new URLSearchParams({ result_id: resultId })}`;
+  },
   async ionImage(params = {}, options = {}) {
     const query = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) {

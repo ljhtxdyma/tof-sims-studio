@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Sequence
 
 import numpy as np
 
@@ -32,7 +33,7 @@ from tof_sims_studio.config import (
 )
 from tof_sims_studio.core.event_parser import decode_record_words, parse_events_numpy
 from tof_sims_studio.core.io.phi_raw_forensics import find_phi_frame_trailer_windows
-from tof_sims_studio.core.cancellation import CancelCheck, raise_if_cancelled
+from tof_sims_studio.core.cancellation import CancelCheck, ProgressCallback, raise_if_cancelled
 from tof_sims_studio.core.data_model import polarity_from_phi_fields
 from tof_sims_studio.core.io.phi_raw_reader import PhiRawReader
 
@@ -66,6 +67,37 @@ def _require_supported_calibration_polarity(polarity: str) -> None:
         raise ValueError("Cross-section self-calibration supports validated negative-ion "
                          "data only; positive or unknown polarity requires an independently "
                          "validated CrossSectionCalibration supplied explicitly")
+
+
+@dataclass(frozen=True)
+class TrackedIon:
+    """One validated negative-ion window from CROSS_SECTION_METHOD.md §4."""
+
+    label: str
+    mass: float
+    dlo: float
+    dhi: float
+    source_status: int = TIME_STATUS_ION
+
+
+# Single product-side definition of the tracked-ion table used by the
+# cross-section method and multi-sample comparison. The tracked reference file
+# under cross-section/ mirrors these values and is checked by a test.
+CROSS_SECTION_TRACKED_IONS: tuple[TrackedIon, ...] = (
+    TrackedIon("I", 126.90447, -0.15, 0.19),
+    TrackedIon("Br", 78.91834, -0.12, 0.06),
+    TrackedIon("Ag", 106.90509, -0.09, 0.07),
+    TrackedIon("InO", 130.89879, -0.09, 0.09),
+    TrackedIon("PO2", 62.96358, -0.02, 0.05),
+    TrackedIon("C2N", 38.00307, -0.03, 0.04),
+    TrackedIon("C2NH", 39.01089, -0.01, 0.06),
+    TrackedIon("BO2", 42.99913, -0.02, 0.02),
+    TrackedIon("PbI2", 461.78554, -0.25, 0.35),
+    TrackedIon("PbI3", 588.68990, -0.15, 0.40, TIME_STATUS_ION + 1),
+)
+TRACKED_ION_BY_LABEL: dict[str, TrackedIon] = {
+    ion.label: ion for ion in CROSS_SECTION_TRACKED_IONS
+}
 
 
 @dataclass(frozen=True)
@@ -383,3 +415,88 @@ def build_cross_section(
         tolerance=tolerance,
         y_band=(y_lo, y_hi),
     )
+
+
+def build_depth_ion_profiles(
+    raw_path: str | Path,
+    ions: Sequence[TrackedIon],
+    *,
+    calibration: CrossSectionCalibration | None = None,
+    should_cancel: CancelCheck | None = None,
+    progress_cb: ProgressCallback | None = None,
+) -> tuple[CrossSectionCalibration, dict[str, np.ndarray], np.ndarray]:
+    """Stream one RAW once and count every tracked ion per cycle over the full image.
+
+    Windows use the validated cross-section tick rules (inclusive tick bounds;
+    status-33 ions get the 2^26 wrap). Every pixel contributes, so the series
+    are full-image depth profiles suitable for cross-sample comparison — not
+    the middle Y-band XZ slice built by :func:`build_cross_section`.
+
+    Returns ``(calibration, counts_by_label, ion_events_by_cycle)`` where the
+    last array counts every pixel-valid status-32/33 ion event per cycle
+    (without a header mass-range filter).
+    """
+    raw_path = Path(raw_path)
+    if calibration is None:
+        calibration = calibrate_cross_section_raw(raw_path, should_cancel=should_cancel)
+    if not ions:
+        raise ValueError("at least one tracked ion is required")
+    labels = [ion.label for ion in ions]
+    if len(set(labels)) != len(labels):
+        raise ValueError("tracked ion labels must be unique")
+    a, b = calibration.slope, calibration.intercept
+    bounds = [(ion, *_tick_bounds(ion.mass, ion.dlo, ion.dhi, a, b)) for ion in ions]
+    n_cycles = calibration.n_cycles
+    counts = {ion.label: np.zeros(n_cycles, dtype=np.int64) for ion in ions}
+    ion_events = np.zeros(n_cycles, dtype=np.int64)
+    total_bytes = max(raw_path.stat().st_size - HEADER_SIZE, 1)
+
+    with raw_path.open("rb") as handle:
+        handle.seek(HEADER_SIZE)
+        carry = bytearray()
+        frame_base = 0
+        while True:
+            raise_if_cancelled(should_cancel)
+            chunk = handle.read(CHUNK_SIZE)
+            if not chunk:
+                break
+            carry.extend(chunk)
+            usable = (len(carry) // RECORD_SIZE) * RECORD_SIZE
+            if usable == 0:
+                continue
+            data = bytes(carry[:usable])
+            del carry[:usable]
+
+            pr = np.frombuffer(data, dtype="<u4").reshape(-1, 2)
+            tw = pr[:, 0]
+            pw = pr[:, 1]
+            markers = _is_frame_marker(tw, pw)
+            marker_int = markers.astype(np.int64)
+            csum = np.cumsum(marker_int)
+            frame = frame_base + csum - marker_int
+            frame_base += int(csum[-1]) if csum.size else 0
+
+            status, tick, _x, _y, pix_ok, is_ion = decode_record_words(tw, pw)
+            effective_tick = tick + np.where(
+                status == TIME_STATUS_ION + 1, TIME_TICK_WRAP, 0
+            )
+            cycles = np.clip(frame, 0, n_cycles - 1)
+            if is_ion.any():
+                ion_events += np.bincount(cycles[is_ion], minlength=n_cycles)
+            for ion, tlo, thi in bounds:
+                selected = (
+                    (status == ion.source_status) & pix_ok
+                    & (effective_tick >= tlo) & (effective_tick <= thi)
+                )
+                if selected.any():
+                    counts[ion.label] += np.bincount(cycles[selected], minlength=n_cycles)
+            if progress_cb is not None:
+                progress_cb(min(handle.tell() / total_bytes, 1.0))
+
+    if frame_base == 0:
+        raise ValueError(
+            "No frame-advance markers (0xADAD) were found in the RAW stream; "
+            "cycle segmentation is impossible. This file may not be a valid "
+            "depth-profile RAW."
+        )
+    return calibration, counts, ion_events

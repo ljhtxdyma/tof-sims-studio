@@ -80,7 +80,7 @@ export async function responsive(context) {
           });
           assert.equal(visible, true);
         });
-        for (const view of ['spectrum', 'peaks', 'images', 'profiles', '3d', 'qc', 'system']) {
+        for (const view of ['spectrum', 'peaks', 'images', 'profiles', '3d', 'qc', 'compare', 'system']) {
           const name = `layout-${width}-${lang}-${view}`;
           try {
             await check(`${width}px ${lang} ${view}: visible view stays within document`, async () => {
@@ -139,11 +139,11 @@ export async function responsive(context) {
         }).catch(async () => { await page.keyboard.press('Escape'); });
       }
     }
-    await check('320px English navigation exposes all seven tabs without horizontal scrolling', async () => {
+    await check('320px English navigation exposes all eight tabs without horizontal scrolling', async () => {
       await page.setViewportSize({ width: 320, height: 844 }); await setLanguage(page, 'en');
       const dimensions = await page.locator('#view-tabs').evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
       assert.ok(dimensions.scroll <= dimensions.client + 1, JSON.stringify(dimensions));
-      assert.equal(await page.locator('#view-tabs [role="tab"]').count(), 7);
+      assert.equal(await page.locator('#view-tabs [role="tab"]').count(), 8);
       await screenshot(context, 'layout-320-en-navigation');
     });
   } finally {

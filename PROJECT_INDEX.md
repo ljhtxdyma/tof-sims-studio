@@ -199,6 +199,8 @@ tof_sims_studio/
 │   │                            ROI/cycle sum/mean with full CSV + audit
 │   ├── multivariate.py          UI-independent multivariate analysis of a loaded dense cube
 │   │                            (PCA / K-Means / MCR-ALS via the core kernels)
+│   ├── sample_comparison.py     Cross-sample depth comparison: per-sample self-calibration,
+│   │                            full-image per-cycle tracked-ion counts, fractions, tidy CSV
 │   ├── ion_report.py            build_ion_report: one-click targeted-ion package — PPTX
 │   │                            (depth page + 3D cube pages), per-cycle TXT, 3D PNG, audit
 │   │                            JSON, zip; keeps every acquired cycle by default
@@ -317,6 +319,8 @@ tof_sims_studio/
 │   ├── spectral_tools_api.py    Reference-library candidate jobs; computation stays in the pipeline
 │   ├── subspectra_api.py        Sub-spectrum jobs + versioned full CSV/audit downloads
 │   ├── multivariate_api.py      Dataset-scoped jobs for the shared multivariate pipeline
+│   ├── comparison_api.py        Cross-sample depth comparison jobs (context/run/latest/CSV);
+│   │                            science stays in pipeline/sample_comparison.py
 │   ├── peak_edit_api.py         HTTP transactions for manual peak curation; no science here
 │   ├── ion_report_api.py        Targeted one-click ion report routes (depth + 3D + raw-data bundle)
 │   ├── cube_render_api.py       Cube-render tuner routes: preview/export with CubeRenderParams;
@@ -385,6 +389,8 @@ tof_sims_studio/
             │                    revision/window-bound view cache and GPU lifecycle,
             │                    cancelled-data/display retry with retained CPU payload
             ├── qc.js            Calibration summary + anchor/excluded lock tables
+            ├── compare.js       Multi-sample depth comparison: path list/dir scan, tracked
+            │                    ions, per-cycle fraction/count chart, summary table, CSV
             └── system.js        Capability matrix + plugin health
 ```
 
