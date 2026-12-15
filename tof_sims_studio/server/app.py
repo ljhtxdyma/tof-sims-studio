@@ -4,8 +4,8 @@ from __future__ import annotations
 import math
 import threading
 from contextlib import asynccontextmanager
-from copy import deepcopy
-from dataclasses import is_dataclass
+from copy import copy, deepcopy
+from dataclasses import is_dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, urlsplit
@@ -110,6 +110,32 @@ def jsonify(value: object) -> object:
 
         return jsonify(dataclasses.asdict(value))
     return str(value)
+
+
+def _export_annotation_snapshot(annotation: object) -> object:
+    """Copy the mutable parts of an annotation for a background export.
+
+    Callers hold the state lock. Peak curation mutates the annotation's
+    PeakList in place and calibration evidence is nested dicts, so those are
+    deep-copied. The calibrated mass axis and intensity arrays are never
+    mutated in place (a new annotation replaces the old one), so the snapshot
+    shares them: copying a large spectrum under the global lock used to cost
+    up to ~120 ms per report submission without adding isolation.
+    """
+    if annotation is None:
+        return None
+    peaks = deepcopy(getattr(annotation, "peaks", []))
+    calibration = deepcopy(getattr(annotation, "calibration", {}))
+    peak_list = deepcopy(getattr(annotation, "peak_list", None))
+    mutable = (("peaks", peaks), ("calibration", calibration), ("peak_list", peak_list))
+    if is_dataclass(annotation) and not isinstance(annotation, type):
+        updates = {name: value for name, value in mutable if hasattr(annotation, name)}
+        return replace(annotation, **updates)
+    clone = copy(annotation)
+    for name, value in mutable:
+        if hasattr(clone, name):
+            setattr(clone, name, value)
+    return clone
 
 
 class _Bundle:
@@ -677,14 +703,15 @@ def create_app(state: ServerState | None = None, jobs: JobManager | None = None)
             # including manual fits with no existing curation. Another browser
             # can edit the live PeakList while this job is writing its package.
             captured_annotation = (
-                deepcopy(state.annotation)
+                _export_annotation_snapshot(state.annotation)
                 if has_edits or state.manual_calibration_active else None
             )
             reviewed_annotation = captured_annotation if has_edits else None
             manual_annotation = captured_annotation if state.manual_calibration_active else None
             history = deepcopy(state.calibration_history)
             if has_edits:
-                history.extend(deepcopy([entry.to_dict() for entry in edits.audit]))
+                # OperationRecord.to_dict() already returns fresh nested dicts.
+                history.extend(entry.to_dict() for entry in edits.audit)
         raw_path = dataset.metadata.source_path
 
         def work(progress, cancel):

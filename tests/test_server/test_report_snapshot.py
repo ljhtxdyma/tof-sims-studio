@@ -82,3 +82,50 @@ def test_report_owns_annotation_and_nested_history_before_concurrent_edit(monkey
         assert jobs.get(job_id)["result"] == {"stale": True}
         assert state.report is None
         assert state.annotation.peak_list.peaks[0].ion_label == "later label"
+
+
+def test_report_snapshot_shares_read_only_spectrum_arrays(monkeypatch):
+    """Only mutable curation state is copied under the state lock.
+
+    The calibrated mass axis / intensity arrays are never mutated in place; a
+    new annotation replaces the old one. Copying a large spectrum under the
+    global lock used to cost up to ~120 ms per report submission.
+    """
+    state = ServerState()
+    state.dataset = SpectrumDataset(metadata=DatasetMetadata.from_phi_raw({}))
+    state.dataset.metadata.source_path = "fixture.raw"
+    peaks = PeakList()
+    peaks.add_manual_peak(12., intensity=5.)
+    state.annotation = InteractiveAnnotation(
+        mass_axis=np.array([11., 12., 13.]), intensity=np.array([0., 5., 0.]),
+        peaks=[{"mass": 12., "intensity": 5.}],
+        calibration={"status": "applied", "matched_locks": [{"exact_mass": 12.}]},
+        polarity="Positive", peak_list=peaks,
+    )
+    state.manual_calibration_active = True
+    state.calibration_history = []
+    captured = {}
+
+    def export(path, **kwargs):
+        captured.update(kwargs)
+        return SimpleNamespace(
+            status=SimpleNamespace(value="completed"),
+            package=SimpleNamespace(root=Path("snapshot-package"), report="report.html"),
+            warnings=[],
+        )
+
+    monkeypatch.setattr(
+        "tof_sims_studio.pipeline.calibrated_report.run_calibrated_report", export,
+    )
+    with TestClient(create_app(state=state)) as client:
+        job_id = client.post("/api/report").json()["job_id"]
+        jobs = client.app.state.bundle.jobs
+        jobs.wait(job_id, timeout=5)
+        assert jobs.get(job_id)["status"] == "succeeded"
+    snapshot = captured["annotation"]
+    assert snapshot is not state.annotation
+    assert snapshot.mass_axis is state.annotation.mass_axis
+    assert snapshot.intensity is state.annotation.intensity
+    assert snapshot.peak_list is not state.annotation.peak_list
+    assert snapshot.peaks is not state.annotation.peaks
+    assert snapshot.calibration is not state.annotation.calibration
