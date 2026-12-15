@@ -1,8 +1,13 @@
 # Project Status
 
-最后更新：2026-12-10
+最后更新：2026-12-15
 
 本文件是唯一动态项目状态记录。架构和规则以 `ARCHITECTURE.md`、根目录 `AGENTS.md` 与 `CONTRIBUTING.md` 为准。
+
+## 接手第二轮：持续改进（2026-12-15）
+
+- **分支收口**：`codex/takeover-fixes-20261210` 经 PR #5 合入 `main`（合并提交 `47b64bf`）；追加 `.gitignore` 忽略本地 `.workbuddy-ai/`。
+- **cross-section 参考方法对齐**：`cross-section/phi_cross_section_reference.py` 增加负极性强制校验（`Polarity` 优先、`SecIonPolarity` 回退，正极/未知极性在读取事件前抛错），坐标改为 11 位字段（`0x7FF`，Y 偏移 11），宽度与默认 Y 带改由 header `ImagePixels` 推导并对越界坐标做边界过滤，header 解析对齐产品读取器（`=` 优先于 `:`、跳过 `[` 段落行）。`CROSS_SECTION_METHOD.md` 同步 §1.3/§3/§6/§7/§8。新增 `tests/test_analysis/test_cross_section_reference.py`（6 项）覆盖 11 位坐标、极性拒绝、header 解析与 512 宽图计数；真实 `cross-section/raw/013_Neg_2_M1.raw`（256×256，145 周期）复跑 I⁻ XZ 848,028 counts（6.4 s），真实正极 `Examples/009_...raw` 被明确拒绝。聚焦测试 27 passed（含既有 cross-section 套件），ruff 通过。
 
 ## 接管审阅与门禁诚实性修复（2026-12-10）
 

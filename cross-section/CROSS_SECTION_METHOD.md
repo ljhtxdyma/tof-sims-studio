@@ -60,9 +60,15 @@ Each record is **8 bytes = two little-endian `uint32`**: `w0` (time word), `w1` 
 ```
 status = w0 >> 26                 # top 6 bits
 tick   = w0 & 0x03FFFFFF          # low 26 bits  = raw time-of-flight (TDC channel)
-x      = w1 & 0x000000FF          # bits 0..7    = lateral pixel X (0..255)
-y      = (w1 >> 11) & 0x000000FF  # bits 11..18  = lateral pixel Y (0..255)
+x      = w1 & 0x000007FF          # bits 0..10   = lateral pixel X (0..2047; 11-bit field)
+y      = (w1 >> 11) & 0x000007FF  # bits 11..21  = lateral pixel Y (0..2047; 11-bit field)
 ```
+
+The 11-bit fields are the full lateral coordinates; image bounds come from the header's
+`ImagePixels` and are checked by consumers (out-of-range coordinates are ignored, not folded).
+The earlier 8-bit mask (`0xFF`) was inferred from 256×256 samples and is wrong for 512×512
+rasters (it folds all events into the upper-left 256×256 quadrant while the total count stays
+unchanged). On 256×256 data the 11-bit decode is bit-for-bit identical to the old one.
 
 Classification by `status`:
 | status | meaning | tick handling |
@@ -106,6 +112,11 @@ TOF→mass is linear in √mass:
 sqrt(m/z) = A * tick + B          =>   m/z = (A*tick + B)^2   , valid when (A*tick+B) > 0
 tick(m)   = (sqrt(m) - B) / A      (inverse, for building windows)
 ```
+
+**Polarity requirement:** every tracked-ion window, reference calibration peak and the
+`Total_Ion` weight in this document were validated on **negative-ion** perovskite data only.
+The reference implementation rejects positive or undeclared polarity before reading events;
+do not reuse the tables below for positive spectra without an independently validated list.
 
 **Initial guess from header:** `A0 = (Mass/Time) * 1e-6`, `B0 = MassOffset`.
 (`Mass/Time = 0.3771141` → `A0 = 3.771141e-7`; `B0 = -1.1171510`.)
@@ -176,8 +187,8 @@ for each record in stream:
     t = (w0 & 0x3FFFFFF)
     if source is status33: t += 2^26               # un-wrap overflow
     if not (tick_lo <= t <= tick_hi): continue
-    x = w1 & 0xFF ; y = (w1>>11) & 0xFF
-    if y_lo <= y <= y_hi:
+    x = w1 & 0x7FF ; y = (w1>>11) & 0x7FF
+    if y_lo <= y <= y_hi and x < width:
         image[frame, x] += 1
 ```
 Result `image[cycle, x]` is the raw XZ cross-section. `x → µm` via §2; depth = cycle.
@@ -209,8 +220,9 @@ STATUS_SHIFT      = 26
 STATUS_ION        = 32           # in-range ion
 STATUS_OVERFLOW   = 33           # high-mass (real_tick = tick + 2^26)
 PIXEL_WORD_LIMIT  = 0x02000000   # = 2^25 ; require w1 < this
-X_MASK            = 0xFF         # w1 & 0xFF
-Y_SHIFT, Y_MASK   = 11, 0xFF     # (w1 >> 11) & 0xFF
+PIXEL_COORD_MASK  = 0x07FF       # 11-bit lateral coordinate fields
+X_MASK            = 0x7FF        # w1 & 0x7FF
+Y_SHIFT, Y_MASK   = 11, 0x7FF    # (w1 >> 11) & 0x7FF
 FRAME_MARKER      : (w1>>16)==0xADAD and w0!=0xADADADAD and (w0&0xFFFF)==2
 TOTAL_ION_S33_W   = 0.69         # Total_Ion = N32 + 0.69*N33
 ```
@@ -226,4 +238,8 @@ TOTAL_ION_S33_W   = 0.69         # Total_Ion = N32 + 0.69*N33
 - **Self-calibrate** — header says `Calibrated: no`; the header slope/offset are only a starting guess.
 - **BO₂⁻** is a minor blended peak; magnitude is window-sensitive (shape still matches, r ≈ 0.98).
 - **Depth in nm** needs an externally supplied sputter rate (nm/cycle); not in the file.
+- **Negative polarity only** — positive or undeclared polarity is rejected; the reference
+  windows/anchors have no positive-ion validation.
+- **11-bit coordinates** — validated to 512×512 on the product side; 8-bit masks must not be
+  restored (larger rasters are covered only by synthetic field-width contracts).
 - Bit layout / markers verified on nanoTOF 3+ `RawFileFormatVersion 4.0`; confirm on other versions.
