@@ -54,6 +54,7 @@ try {
     $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"
 
     if ($SkipSlow) {
+        Write-Warning "SkipSlow: the 35 real-data slow tests (Examples/ and cross-section/raw/) are excluded. CI green is not scientific parity evidence; run scripts/scientific_gate.py or quality.ps1 without -SkipSlow on a data-bearing machine before release."
         Invoke-Checked "pytest" $python @(
             "-m", "pytest", "-q", "-m", "not slow", "--basetemp", ".validation\pytest_quality_tmp"
         )

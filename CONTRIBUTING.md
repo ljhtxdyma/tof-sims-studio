@@ -50,6 +50,8 @@ powershell -ExecutionPolicy Bypass -File scripts\quality.ps1
 
 质量脚本包含不依赖浏览器的 Node 单元测试，需要 Node.js 22+。Web E2E 另执行 `npm ci` 后运行 `powershell -ExecutionPolicy Bypass -File scripts\test_web.ps1 -StartServer`。脚本使用本机 Edge、独立端口和合成 RAW；可通过 `-RawPath` / `-DepthRawPath` 指定明确的只读真实样本。脚本与固定依赖已纳入版本管理，日志、截图和 trace 留在 `.validation/web_e2e/`。详见 `scripts/web_e2e/README.md`。本机 pytest 前设置 `$env:NUMBA_DISABLE_JIT='1'`。
 
+GitHub 托管 CI 以 `scripts/quality.ps1 -SkipSlow` 运行，且仓库不含 `Examples/` 与 `cross-section/raw/`，因此 35 项 `slow` 真实数据/厂商对照在 CI 上全部跳过——CI 绿不是科学口径验证。发布前必须在带真实资产的机器执行 `.venv\Scripts\python.exe scripts\scientific_gate.py`（缺失资产 exit 2，任何 slow 测试跳过或失败 exit 1；证据在 `.validation/scientific_gate_<UTC>/`），或运行不带 `-SkipSlow` 的完整 `quality.ps1`。CI 另有 `scientific` 作业，仅在 `workflow_dispatch` 时于带 `tof-sims-data` 标签的自托管 Windows runner 上执行同一脚本。
+
 ## Documentation Policy
 
 - `README.md`：用户与项目入口。
