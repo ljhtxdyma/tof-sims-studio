@@ -466,6 +466,50 @@ class TestSummarizeDepthWindows:
         assert result.counts_by_cycle["Ga"].sum() > 0
         assert result.counts_by_cycle["Al"].sum() > 0
 
+    @pytest.mark.slow
+    def test_real_008_mass_window_depth_columns_match_tofdr_exactly(self, sample_raw_large):
+        """Vendor depth columns 69/27 are exact channel-range sums.
+
+        TOF-DR's ``~pb1.txt`` columns are named by nominal mass but each equals
+        the sum of ASC channels: 69 -> 190846..191015, 27 -> 126470..126681.
+        The ASC displayed mass for a channel is the header calibration mass at
+        ``channel * TimePerChannel``. RAW event ticks are picoseconds, so the
+        exact inclusive mass window for a channel range is
+        ``[mass(lo_ch * tpc), mass((hi_ch + 1) * tpc - 1)]``.
+        """
+        from tof_sims_studio.core.data_model import DatasetMetadata
+        from tof_sims_studio.core.io.phi_raw_reader import PhiRawReader
+        from tof_sims_studio.pipeline.depth_profile import summarize_depth_windows
+
+        txt_path = sample_raw_large.with_name(f"{sample_raw_large.stem}~pb1.txt")
+        if not txt_path.exists():
+            pytest.skip("TOF-DR depth-profile TXT export not found")
+        fields = PhiRawReader().read_header(sample_raw_large)
+        calibration = DatasetMetadata.from_phi_raw(fields).calibration
+        assert calibration is not None
+        tpc = int(float(fields["Time Per Channel (pSec)"]))
+        channel_ranges = {"69": (190846, 191015), "27": (126470, 126681)}
+        windows = [
+            (
+                label,
+                float(calibration.time_to_mass(low_channel * tpc)),
+                float(calibration.time_to_mass((high_channel + 1) * tpc - 1)),
+            )
+            for label, (low_channel, high_channel) in channel_ranges.items()
+        ]
+        lines = txt_path.read_text(encoding="utf-8").splitlines()
+        header = lines[0].split()
+        rows = [
+            {name: int(float(value)) for name, value in zip(header, line.split())}
+            for line in lines[1:]
+            if line.strip()
+        ]
+        result = summarize_depth_windows(sample_raw_large, windows)
+        assert len(rows) == len(result.tic_by_cycle) == 410
+        for label, _, _ in windows:
+            expected = [row[label] for row in rows]
+            assert result.counts_by_cycle[label].astype(int).tolist() == expected
+
     def test_event_level_window_counts_across_cycles(self, tmp_path):
         from tof_sims_studio.pipeline.depth_profile import summarize_depth_windows
 

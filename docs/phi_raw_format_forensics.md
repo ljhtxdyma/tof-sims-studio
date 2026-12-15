@@ -230,6 +230,13 @@ The following TOF-DR-compatible depth rules were inferred and validated:
   displayed masses span `68.8664012..69.0019126`.
 - `27`/Al matches exactly with channel range `126470..126681`, whose ASC
   displayed masses span `26.9357735..27.0416369`.
+- The exact inclusive raw-mass window for a vendor channel range is
+  `[mass(lo_ch * tpc), mass((hi_ch + 1) * tpc - 1)]` with the header
+  calibration and `tpc = Time Per Channel (pSec)`; using the printed 7-decimal
+  ASC masses directly is slightly narrower and loses boundary events.
+  `tests/test_pipeline/test_depth_profile.py::test_real_008_mass_window_depth_columns_match_tofdr_exactly`
+  asserts zero mismatched cycles for all 410 cycles of both columns
+  (69: 22,026,612 counts; 27: 1,210,845 counts).
 - A valid-looking frame guard record between the frame barrier and
   `Length_(s):` marker is assigned to the next cycle for depth exports, while
   still being included in total-spectrum exports.

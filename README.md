@@ -103,7 +103,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup_runtime.ps1
 powershell -ExecutionPolicy Bypass -File scripts\quality.ps1
 ```
 
-真实数据/厂商对照（35 项 `slow` 测试，需要本机 `Examples/` 与 `cross-section/raw/`）：
+真实数据/厂商对照（36 项 `slow` 测试，需要本机 `Examples/` 与 `cross-section/raw/`）：
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\scientific_gate.py
