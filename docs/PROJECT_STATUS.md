@@ -4,6 +4,13 @@
 
 本文件是唯一动态项目状态记录。架构和规则以 `ARCHITECTURE.md`、根目录 `AGENTS.md` 与 `CONTRIBUTING.md` 为准。
 
+## 接手第四轮：MainWindow 第三批拆分（2026-12-16 晚）
+
+第三轮 PR #13 已合入 `main`（合并提交 `ade3090`），并同步本地 `main`。本轮从 `main` 新建分支 `codex/mainwindow-split-batch3-20261216`，继续按业务边界拆分主窗口，行为与调用点不变，未改科学算法、RAW 解析、校准或深度计算路径。
+
+- **Qt MainWindow 第三批拆分**：新增三个 Mixin：`ui/volume_handlers.py`（`VolumeHandlersMixin`，26 个方法，约 985 行：3D 体源加载、通道显示与预处理、iso 模型/网格导出、A/B 叠加、相机预设、转盘导出、napari 画布与活动图层信息条、正交投影）、`ui/dataset_handlers.py`（`DatasetDisplayMixin`，12 个方法，约 416 行：数据集显示、流式总谱就绪、分析状态失效、周期滑块与回调；`_is_depth_profile_memory_limit_message` 辅助函数随迁）、`ui/export_handlers.py`（`ExportHandlersMixin`，3 个方法，约 365 行：图像/谱图 CSV+溯源侧车/谱图图片导出与原子发布）。`MainWindow` 由 5,270 行降至 **3,492 行**，现继承 11 个 Mixin。新增模块已同步到 `PROJECT_INDEX.md`，`ARCHITECTURE.md` 的 Mixin 数量同步；`test_professional_workbench_contract.py` 两处 `QFileDialog.getSaveFileName` 补丁改指 `ui.export_handlers`。
+- **验证**：移动方法覆盖的 19 个 UI 测试模块 **342 passed**（416.04 s，`.validation/focused_b3.log`）；`ruff check tof_sims_studio tests scripts`、`compileall`、`git diff --check` 通过；`tests/test_metadata` **218 passed**（27.85 s）；完整原生窗口 `scripts/quality.ps1` exit **0** —— repository_guard、compileall、Ruff、前端单测 **645/645**、Python **3207 passed / 7 skipped / 46 warnings**（914.15 s，日志 `.validation/quality_20261216_b3.log`）。
+
 ## 接手第三轮：全面审阅与第二批拆分（2026-12-16）
 
 本轮审阅文档、CI、测试与主窗口热点，改动在工作分支 `codex/review-improvements-20261216`（基于 `main` `8c6f636`，尚未提交/推送）。
@@ -737,7 +744,7 @@ XPU 五项数学回归另用独立 CPU Torch **5/5 通过**，不等于真实 In
 - 深度管线每次多做 2 遍全文件读（uncached marker + system-event 计数）。
 - PCA/KMeans/MCR 单次 sklearn fit 无 mid-fit 取消钩子（入口/收尾检查点已接入；长 fit 期间关窗仍需等待当前 fit 完成）。
 - 批处理无逐文件进度显示。
-- MainWindow 约 5,270 行（2026-12-16 计；已提取 8 个 Mixin：ImageTools / SpectralTools / Multivariate / PlatformHandlers / SessionState / Peak / AutoAnalysis / Analysis，可继续按业务边界分批拆分，见 MAINTENANCE）。
+- MainWindow 约 3,492 行（2026-12-16 计；已提取 11 个 Mixin：ImageTools / SpectralTools / Multivariate / PlatformHandlers / SessionState / Peak / AutoAnalysis / Analysis / Volume / DatasetDisplay / Export，可继续按业务边界分批拆分，见 MAINTENANCE）。
 - **仓库体积**：`cross-section/` 的约 3.3 GB 二进制已于 2026-10-02 仅从索引移除并加入忽略规则，磁盘文件保留；其后的新历史和 GitHub 远端不含这些对象。旧提交仍含这些大对象，本机 `.git` 约 1.5 GiB，旧历史仅通过本地标签 `baseline/2026-10-02` 可达。进一步瘦身需要改写旧历史并另做可恢复备份，未获授权不执行。
 
 ## 历史代码规模（2026-08-26）
