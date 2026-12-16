@@ -116,11 +116,15 @@ export async function calibration(context) {
     await page.locator('.peak-field-hi').fill(String(bounds[1]));
     await page.locator('.peak-edit-save').click();
     await page.locator('.peak-edit-form').waitFor({ state: 'hidden' });
-    const edited = await apiGet(page, '/api/peaks');
-    // The form hides before the edit request necessarily reached the server;
-    // wait for the audit to actually reflect it instead of racing a slow machine.
+    // The form also closes on unrelated dataset/annotation store events, so a
+    // hidden form does not prove the save reached the server. Wait for the
+    // audit to reflect the mutation, then wait for the edited peak list itself
+    // before capturing the baseline for later comparisons.
     const audit = await waitForApi(page, '/api/peaks/edit-state',
       value => value.can_undo && value.audit_count > 0, config.timeout);
+    const edited = await waitForApi(page, '/api/peaks',
+      value => value.peaks.find(row => row.peak_id === peak.peak_id)?.ion_label === label,
+      config.timeout);
     await selectView(page, 'spectrum');
     await page.locator('#btn-calibration').click();
     await page.waitForFunction(() => document.querySelector('[data-cal-preview]')?.disabled === false);

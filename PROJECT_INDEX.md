@@ -257,8 +257,8 @@ tof_sims_studio/
 │   └── analysis_worker.py       Multivariate (PCA/KMeans/MCR)
 │
 └── ui/                          Qt instrument workbench
-    ├── main_window.py           MainWindow(QMainWindow + 5 Mixins): shell, 7 views,
-    │                            drag-drop open, cal chip, worker cleanup, session state
+    ├── main_window.py           MainWindow(QMainWindow + 8 Mixins): shell, 7 views,
+    │                            drag-drop open, cal chip, worker cleanup
     ├── app_identity.py          Shared application identity helpers for Qt entry points
     ├── i18n.py                  Bilingual dictionary (en/zh_CN); every user-visible string is
     │                            registered in both languages
@@ -279,6 +279,12 @@ tof_sims_studio/
     ├── image_tools_handlers.py  Mixin: RGB/math/topo/linescan/XZ/ROI + cross-section run
     ├── spectral_tools_handlers.py Mixin: log-Y, go-to-mass, calculator, isotopes,
     │                            compound-ID, spectrum/depth overlay toggles
+    ├── peak_handlers.py         Mixin: authoritative PeakList curation, undo/redo,
+    │                            candidate ranking, peak selection/evidence navigation
+    ├── auto_analysis_handlers.py Mixin: auto/batch analysis dialogs, worker lifecycle,
+    │                            QC dashboard loading and result publication
+    ├── analysis_handlers.py     Mixin: TIC normalization, mass filter, ROI crop and
+    │                            peak-search UI orchestration
     ├── subspectrum_dialog.py    Non-modal independent sub-spectrum window spawned from a
     │                            box-selected mass range (owns a plain spectrum only)
     ├── multivariate_handlers.py Mixin: PCA/KMeans/MCR dialogs + result rendering

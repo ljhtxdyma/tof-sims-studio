@@ -164,13 +164,13 @@ def test_auto_analyze_uses_the_current_raw_without_reselecting(monkeypatch, tmp_
     window = MainWindow()
     window.controller._dataset = _dataset(str(raw_path))
     monkeypatch.setattr(
-        "tof_sims_studio.ui.main_window.QFileDialog.getOpenFileName",
+        "tof_sims_studio.ui.auto_analysis_handlers.QFileDialog.getOpenFileName",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(
             AssertionError("current RAW must not be selected again")
         ),
     )
     monkeypatch.setattr(
-        "tof_sims_studio.ui.main_window.QFileDialog.getExistingDirectory",
+        "tof_sims_studio.ui.auto_analysis_handlers.QFileDialog.getExistingDirectory",
         lambda *_args, **_kwargs: str(output),
     )
     called = []

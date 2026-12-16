@@ -148,7 +148,7 @@ jobs:
     # Real-data parity tests (RAW/ASC/DAT/event-window comparisons) need the
     # private Examples/ and cross-section/raw/ assets, which are not in Git.
     # The GitHub-hosted test job therefore runs quality.ps1 -SkipSlow and
-    # skips all 35 slow tests. Dispatch this job manually on a self-hosted
+    # skips all 36 slow tests. Dispatch this job manually on a self-hosted
     # Windows runner labelled tof-sims-data that has the local assets; see
     # scripts/README.md and CONTRIBUTING.md.
     if: github.event_name == 'workflow_dispatch'

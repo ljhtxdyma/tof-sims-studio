@@ -23,6 +23,11 @@ export async function curation(context) {
     await page.locator('.peak-field-hi').fill(String(window[1]));
     await page.locator('.peak-edit-save').click();
     await page.locator('.peak-edit-form').waitFor({ state: 'hidden' });
+    // A hidden form can also come from an unrelated dataset/annotation store
+    // event that closed it while the save request was still in flight; wait
+    // for the server to publish the edited label before reading the peak.
+    await waitForApi(page, '/api/peaks',
+      p => p.peaks.find(row => row.peak_id === peak.peak_id)?.ion_label === label, 10000);
     let result = await currentPeak();
     assert.equal(result.ion_label, label);
     assert.deepEqual([result.lo_mass, result.hi_mass], window);
@@ -65,7 +70,9 @@ export async function curation(context) {
     await page.locator('.peak-field-label').fill('Manual test peak');
     await page.locator('.peak-edit-save').click();
     await page.locator('.peak-edit-form').waitFor({ state: 'hidden' });
-    let list = await apiGet(page, '/api/peaks');
+    let list = await waitForApi(page, '/api/peaks',
+      p => p.peaks.length === initial.peaks.length + 1
+        && p.peaks.some(row => row.ion_label === 'Manual test peak'), 10000);
     assert.equal(list.peaks.length, initial.peaks.length + 1);
     const added = list.peaks.find(p => p.ion_label === 'Manual test peak');
     assert.equal(added.intensity, 0);

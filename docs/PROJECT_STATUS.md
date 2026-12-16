@@ -1,8 +1,18 @@
 # Project Status
 
-最后更新：2026-12-15
+最后更新：2026-12-16
 
 本文件是唯一动态项目状态记录。架构和规则以 `ARCHITECTURE.md`、根目录 `AGENTS.md` 与 `CONTRIBUTING.md` 为准。
+
+## 接手第三轮：全面审阅与第二批拆分（2026-12-16）
+
+本轮审阅文档、CI、测试与主窗口热点，改动在工作分支 `codex/review-improvements-20261216`（基于 `main` `8c6f636`，尚未提交/推送）。
+
+- **Qt MainWindow 第二批拆分**：按业务边界再提取三个 Mixin，行为与调用点不变：`ui/peak_handlers.py`（`PeakHandlersMixin`，27 个方法，约 680 行：峰表填充、权威 PeakList 编辑与撤销/重做、候选排序、峰选择与证据导航）、`ui/auto_analysis_handlers.py`（`AutoAnalysisHandlersMixin`，9 个方法，约 190 行：自动/批量分析对话框、worker 生命周期、QC 面板加载与结果发布）、`ui/analysis_handlers.py`（`AnalysisHandlersMixin`，7 个方法，约 430 行：TIC 归一化、质量过滤、ROI 裁剪与峰搜索的 UI 编排）。`MainWindow` 由 6,577 行降至 5,270 行，现继承 8 个 Mixin（ImageTools / SpectralTools / Multivariate / PlatformHandlers / SessionState / Peak / AutoAnalysis / Analysis）。新增模块已同步到 `PROJECT_INDEX.md`，`ARCHITECTURE.md` 的 Mixin 数量同步。测试补丁路径随模块归属更新：`test_professional_workbench_contract.py` 的 `QFileDialog` 与 `test_preprocessed_raw_boundary.py` 的 `AutoAnalysisWorker` 改指 `ui.auto_analysis_handlers`；其余测试经 `window` 实例调用，无需改动。
+- **两个 Qt 偶发测试的时序加固**：`tests/test_ui/test_project_explorer.py` 的新模型目录异步加载等待由 3 s 放宽到 15 s 并在断言中输出实际列表；`tests/test_ui/test_dataset_switch_lifecycle.py` 的 `_wait_until` 统一由 5 s 放宽到 15 s 并输出存活状态说明，且失败流用例改为等待终止的 `stream_total_spectrum` 记录发布后再断言（元数据回调会先清 `_loading_in_progress`，仅等标志存在与错误槽竞态）。根因仍未最终定位；本轮降低共享 runner 时序敏感性并补充诊断信息，不以复跑通过宣称根因已修复。
+- **Web E2E 峰编辑竞态加固**：`scripts/web_e2e/calibration.mjs` 与 `scripts/web_e2e/followup.mjs` 在峰编辑/新增保存后，不再以表单隐藏作为服务端已更新的依据（表单也会被无关 dataset/annotation store 事件关闭），改为 `waitForApi` 等待审计与峰表实际反映变更后再读取；`followup.mjs` 中新增峰的 `apiGet` 一并改为等待条件。语法检查通过；隔离服务浏览器回归 `calibration,curation` **15 passed / 0 failed**（`.validation/web_e2e_review20261216/`）。
+- **CI/文档漂移修正**：`.github/workflows/ci.yml` 中 `scientific` 作业注释的 slow 测试数由 35 改为 36（与 `scientific_gate.py` 及 `quality.ps1` 警告一致）；`PROJECT_INDEX.md` / `ARCHITECTURE.md` 更新 Mixin 数量与新模块说明。
+- **验证**：聚焦 Python 测试（移动方法覆盖的 UI 模块）**223 passed**（189.65 s），加固后的两个偶发测试模块再跑 **20 passed**（20.18 s）；`ruff check tof_sims_studio tests scripts` 通过；完整原生窗口 `scripts/quality.ps1` exit **0** —— repository_guard 559 个已跟踪索引文件、compileall、Ruff、前端单测 **645/645**、Python **3207 passed / 7 skipped / 46 warnings**（959.72 s，日志 `.validation/quality_20261216.log`；7 项跳过为 5 项可选 Torch 与 2 项 Windows 符号链接权限，与既有记录一致）。文档更新后另跑 `tests/test_metadata` **218 passed**（24.93 s），`ruff` 与 `git diff --check` 通过。未重跑远端 CI；本轮不改科学算法、RAW 解析、校准或深度计算路径。
 
 ## 接手第二轮：持续改进（2026-12-15）
 
@@ -727,7 +737,7 @@ XPU 五项数学回归另用独立 CPU Torch **5/5 通过**，不等于真实 In
 - 深度管线每次多做 2 遍全文件读（uncached marker + system-event 计数）。
 - PCA/KMeans/MCR 单次 sklearn fit 无 mid-fit 取消钩子（入口/收尾检查点已接入；长 fit 期间关窗仍需等待当前 fit 完成）。
 - 批处理无逐文件进度显示。
-- MainWindow 约 6,568 行（2026-12-15 计；已提取 5 个 Mixin：ImageTools / SpectralTools / Multivariate / PlatformHandlers / SessionState，可继续按业务边界分批拆分，见 MAINTENANCE）。
+- MainWindow 约 5,270 行（2026-12-16 计；已提取 8 个 Mixin：ImageTools / SpectralTools / Multivariate / PlatformHandlers / SessionState / Peak / AutoAnalysis / Analysis，可继续按业务边界分批拆分，见 MAINTENANCE）。
 - **仓库体积**：`cross-section/` 的约 3.3 GB 二进制已于 2026-10-02 仅从索引移除并加入忽略规则，磁盘文件保留；其后的新历史和 GitHub 远端不含这些对象。旧提交仍含这些大对象，本机 `.git` 约 1.5 GiB，旧历史仅通过本地标签 `baseline/2026-10-02` 可达。进一步瘦身需要改写旧历史并另做可恢复备份，未获授权不执行。
 
 ## 历史代码规模（2026-08-26）
