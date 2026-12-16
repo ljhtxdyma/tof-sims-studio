@@ -47,7 +47,11 @@ class TestProjectExplorer:
         assert Path(model.filePath(explorer.tree_view.currentIndex())) == original
         assert explorer._open_btn.isEnabled()
 
-        deadline = time.monotonic() + 3.0
+        # QFileSystemModel populates a fresh directory asynchronously on its
+        # gatherer thread; a loaded shared runner can exceed the previous
+        # three-second bound without any product defect. Wait longer and keep
+        # the observed listing in the failure message.
+        deadline = time.monotonic() + 15.0
         names = set()
         while time.monotonic() < deadline:
             qapp.processEvents()
@@ -59,7 +63,9 @@ class TestProjectExplorer:
             if names == {"original.raw", "added.imzML"}:
                 break
             QTest.qWait(10)
-        assert names == {"original.raw", "added.imzML"}
+        assert names == {"original.raw", "added.imzML"}, (
+            f"refreshed model did not list the directory within 15s: {sorted(names)}"
+        )
 
         # The replacement model must retain selection/open-button wiring.
         explorer.tree_view.setCurrentIndex(model.index(str(tmp_path)))

@@ -132,7 +132,7 @@ def test_autoanalysis_discloses_original_file_scope(monkeypatch, tmp_path, langu
         def start(self):
             pass
 
-    monkeypatch.setattr("tof_sims_studio.ui.main_window.AutoAnalysisWorker", Worker)
+    monkeypatch.setattr("tof_sims_studio.ui.auto_analysis_handlers.AutoAnalysisWorker", Worker)
     window = MainWindow(language=language)
     records = []
     monkeypatch.setattr(window, "_publish_ui_record", lambda **record: records.append(record))

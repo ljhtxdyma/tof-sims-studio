@@ -48,11 +48,17 @@ def _window(monkeypatch, tmp_path, language="en"):
     return window, canvas
 
 
-def _wait_until(predicate):
-    deadline = time.monotonic() + 5.
+def _wait_until(predicate, timeout=15.0, describe=None):
+    # Shared CI runners occasionally starve the synthetic worker past the old
+    # five-second bound; keep a generous bound and report the live state.
+    deadline = time.monotonic() + timeout
     while not predicate() and time.monotonic() < deadline:
         QTest.qWait(5)
-    assert predicate(), "Synthetic worker did not complete within five seconds"
+    if not predicate():
+        detail = describe() if describe is not None else ""
+        raise AssertionError(
+            f"Synthetic worker did not complete within {timeout:g} seconds{detail}"
+        )
     QTest.qWait(5)
 
 
@@ -146,7 +152,24 @@ def test_failed_stream_finishes_waiting_and_keeps_explicit_partial_source(
 
     source = _prepare_stream(monkeypatch, tmp_path, build)
     window._open_data_path(source)
-    _wait_until(lambda: not window.controller.has_running_workers and not window._loading_in_progress)
+    # Wait for the terminal error publication, not only for the worker thread
+    # to stop: the metadata callback clears the loading flag before the queued
+    # stream-error slot runs, so polling just the flags can race the status line.
+    _wait_until(
+        lambda: (
+            not window.controller.has_running_workers
+            and not window._loading_in_progress
+            and any(
+                record.operation_key == "stream_total_spectrum"
+                for record in window.properties_panel.records
+            )
+        ),
+        describe=lambda: (
+            f"; loading={window._loading_in_progress}"
+            f" workers={window.controller.has_running_workers}"
+            f" records={[record.operation_key for record in window.properties_panel.records]}"
+        ),
+    )
 
     assert window._active_path == source
     assert window.controller.dataset.metadata.source_path == str(source)
