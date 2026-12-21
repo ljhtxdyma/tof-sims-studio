@@ -1,0 +1,208 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import vm from 'node:vm';
+
+import { Element } from './async-test-dom.mjs';
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+const deferred = () => {
+  let resolve, reject;
+  const promise = new Promise((a, b) => { resolve = a; reject = b; });
+  return { promise, resolve, reject };
+};
+const CONTEXT = {
+  ions: [{ label: 'PO2', mass: 78.96, dlo: 0.05, dhi: 0.05 }],
+  default_ions: ['PO2'],
+};
+const resultPayload = (tag) => ({
+  result_id: `res-${tag}`,
+  ions: [{ label: 'PO2', mass: 78.96 }],
+  samples: [{
+    name: `sample-${tag}`, path: 'a.raw', n_cycles: 3, totals: { PO2: 6 },
+    calibration: { rms_residual_ppm: 80, n_fit_peaks: 9, slope: 1, intercept: 2 },
+    series: { PO2: [1, 2, 3] }, fractions: { PO2: [1 / 6, 2 / 6, 3 / 6] },
+  }],
+  warnings: [],
+  method: { calibration: 'self' },
+});
+
+// The real view module runs; only transport and translation are replaced.
+// watchJob mirrors job-watch.js: caller abort rejects the wait, it does not
+// reach the server job, which keeps running exactly as in the browser.
+async function fixture() {
+  const contexts = [], submissions = [], watches = [], results = [], cancelled = [];
+  const api = {
+    comparisonContext() { const gate = deferred(); contexts.push(gate); return gate.promise; },
+    compareSamples(body) { const gate = deferred(); submissions.push({ body, ...gate }); return gate.promise; },
+    watchJob(id, { signal, onProgress }) {
+      return new Promise((resolve, reject) => {
+        const fail = () => reject(new DOMException('Aborted', 'AbortError'));
+        if (signal.aborted) { fail(); return; }
+        watches.push({ id, onProgress, signal, resolve, reject });
+        signal.addEventListener('abort', fail, { once: true });
+      });
+    },
+    comparisonResult(id) { const gate = deferred(); results.push({ id, ...gate }); return gate.promise; },
+    comparisonCsvUrl: (id) => `/api/comparison/export.csv?result_id=${id}`,
+    async cancelJob(id) { cancelled.push(id); },
+  };
+  const context = vm.createContext({
+    AbortController, console, window: {}, document: { createElement: (tag) => new Element(tag) },
+  });
+  const mocks = { '../api.js': { api }, '../i18n.js': { t: (key) => key } };
+  const module = new vm.SourceTextModule(
+    await readFile(new URL('../../tof_sims_studio/web/js/views/compare.js', import.meta.url), 'utf8'),
+    { context },
+  );
+  await module.link((specifier) => {
+    const exports = mocks[specifier]; assert.ok(exports, `Unexpected import: ${specifier}`);
+    return new vm.SyntheticModule(Object.keys(exports), function () {
+      for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
+    }, { context });
+  });
+  await module.evaluate();
+  const container = new Element();
+  module.namespace.mount(container);
+  contexts[0].resolve(CONTEXT); await flush();
+  return {
+    submissions, watches, results, cancelled, container, view: module.namespace,
+    el: (selector) => container.querySelector(selector),
+    // Same unmount + host clear + mount sequence the shell runs for a tab switch.
+    remount() { this.view.unmount(); container.innerHTML = ''; this.view.mount(container); },
+    // Returns the click's own promise, which settles when this run ends.
+    start(paths = ['a.raw', 'b.raw']) {
+      this.el('#compare-paths').value = paths.join('\n');
+      return this.el('#compare-run').fire('click');
+    },
+    async answer(index, job, result = `res-${job}`) {
+      submissions[index].resolve({ job_id: job, result_id: result }); await flush();
+      return watches.at(-1);
+    },
+    async complete(tag) {
+      watches.at(-1).resolve({ status: 'succeeded' }); await flush();
+      results.at(-1).resolve(resultPayload(tag)); await flush();
+    },
+  };
+}
+
+test('a running comparison survives a tab switch: adopted again, cancellable, never resubmitted', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush();
+  await f.answer(0, 'job-1');
+  const firstWatch = f.watches[0];
+  assert.equal(firstWatch.id, 'job-1');
+
+  f.remount(); await flush();
+  assert.equal(f.submissions.length, 1, 'returning to the tab must not start a second server job');
+  assert.equal(firstWatch.signal.aborted, true);
+  assert.equal(f.watches.length, 2, 'the same server job is watched again');
+  assert.equal(f.watches[1].id, 'job-1');
+  assert.equal(f.el('#compare-run').disabled, true);
+  assert.equal(f.el('#compare-cancel').hidden, false);
+
+  f.watches[1].onProgress({ progress: 0.4 });
+  assert.equal(f.el('#compare-status').textContent, 'compare.running 40%');
+  await f.el('#compare-cancel').fire('click');
+  assert.deepEqual(f.cancelled, ['job-1']);
+  f.watches[1].resolve({ status: 'cancelled' }); await running; await flush();
+  assert.equal(f.el('#compare-status').textContent, 'compare.cancelled');
+  assert.equal(f.el('#compare-run').disabled, false);
+  assert.equal(f.el('#compare-cancel').hidden, true);
+  f.view.unmount();
+});
+
+test('a comparison finishing while the tab is hidden replaces the older result on return', async () => {
+  const f = await fixture();
+  const first = f.start(); await flush(); await f.answer(0, 'job-1', 'res-old'); await f.complete('old'); await first;
+  assert.match(f.el('#compare-table').textContent, /sample-old/);
+
+  const second = f.start(); await flush();
+  await f.answer(1, 'job-2', 'res-new');
+  f.remount(); await flush();
+  await f.complete('new'); await second;
+  assert.equal(f.results.at(-1).id, 'res-new', 'the result is read by its own id, not as "latest"');
+  assert.match(f.el('#compare-table').textContent, /sample-new/);
+  assert.doesNotMatch(f.el('#compare-table').textContent, /sample-old/);
+  assert.equal(f.el('#compare-export').href, '/api/comparison/export.csv?result_id=res-new');
+  assert.equal(f.el('#compare-run').disabled, false);
+  f.view.unmount();
+});
+
+test('repeated tab switches keep one server job and abort every stale wait', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush(); await f.answer(0, 'job-1');
+  for (let index = 0; index < 3; index++) { f.remount(); await flush(); }
+  assert.equal(f.submissions.length, 1);
+  assert.equal(f.watches.length, 4);
+  assert.deepEqual([...new Set(f.watches.map((watch) => watch.id))], ['job-1']);
+  assert.deepEqual(f.watches.slice(0, 3).map((watch) => watch.signal.aborted), [true, true, true]);
+  assert.equal(f.watches[3].signal.aborted, false);
+
+  f.view.unmount();
+  assert.equal(f.watches[3].signal.aborted, true);
+  f.remount(); await flush();
+  assert.equal(f.watches[4].id, 'job-1', 'coming back still adopts the running job');
+  await f.complete('late'); await running;
+  assert.match(f.el('#compare-table').textContent, /sample-late/);
+  f.view.unmount();
+});
+
+test('leaving while the submission is still in flight adopts the server job as soon as its id arrives', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush();
+  f.remount(); await flush();
+  assert.equal(f.el('#compare-run').disabled, true, 'the view is mounted while its submission is still pending');
+  await f.answer(0, 'job-1');
+  assert.equal(f.submissions.length, 1);
+  assert.equal(f.watches.length, 1, 'the mounted view adopts the job without another tab switch');
+  assert.equal(f.watches[0].id, 'job-1');
+  assert.equal(f.el('#compare-cancel').hidden, false);
+  await f.complete('adopted'); await running;
+  assert.match(f.el('#compare-table').textContent, /sample-adopted/);
+  assert.equal(f.el('#compare-run').disabled, false);
+  f.view.unmount();
+});
+
+test('a submission that fails while the tab is hidden releases the form for the next run', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush();
+  f.remount(); await flush();
+  f.submissions[0].reject(new Error('File not found: b.raw')); await running; await flush();
+  assert.equal(f.el('#compare-run').disabled, false);
+  const retry = f.start(); await flush();
+  assert.equal(f.submissions.length, 2, 'Run must not be silently ignored after the failed submission');
+  await f.answer(1, 'job-2');
+  assert.equal(f.watches.at(-1).id, 'job-2');
+  f.watches.at(-1).resolve({ status: 'cancelled' }); await retry; await flush();
+  f.view.unmount();
+});
+
+test('a job the server no longer knows releases the form and reports the error', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush(); await f.answer(0, 'job-1');
+  f.remount(); await flush();
+  f.watches[1].reject(new Error('Unknown job')); await running; await flush();
+  assert.equal(f.el('#compare-run').disabled, false);
+  assert.equal(f.el('#compare-cancel').hidden, true);
+  assert.equal(f.el('#compare-error').hidden, false);
+  assert.equal(f.el('#compare-error').textContent, 'Unknown job');
+
+  const retry = f.start(); await flush();
+  assert.equal(f.submissions.length, 2, 'Run starts a fresh job instead of re-attaching to the dead one');
+  await f.answer(1, 'job-2');
+  assert.equal(f.watches.at(-1).id, 'job-2');
+  assert.equal(f.el('#compare-error').hidden, true);
+  f.watches.at(-1).resolve({ status: 'cancelled' }); await retry; await flush();
+  f.view.unmount();
+});
+
+test('a failed comparison after a tab switch shows the server error and allows a new run', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush(); await f.answer(0, 'job-1');
+  f.remount(); await flush();
+  f.watches[1].resolve({ status: 'failed', error: 'calibration failed' }); await running; await flush();
+  assert.equal(f.el('#compare-error').textContent, 'calibration failed');
+  assert.equal(f.el('#compare-run').disabled, false);
+  f.view.unmount();
+});

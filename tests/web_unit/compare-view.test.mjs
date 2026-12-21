@@ -3,8 +3,15 @@ import test from 'node:test';
 
 import {
   parseSamplePaths,
+  sampleColor,
   validateComparisonInput,
 } from '../../tof_sims_studio/web/js/views/compare.js';
+
+test('every accepted sample slot has its own line colour', () => {
+  const colours = Array.from({ length: 16 }, (_, index) => sampleColor(index));
+  assert.equal(new Set(colours).size, 16);
+  assert.equal(sampleColor(16), sampleColor(0), 'colours repeat only beyond the sample limit');
+});
 
 test('sample path parsing trims blank lines and removes duplicates', () => {
   assert.deepEqual(

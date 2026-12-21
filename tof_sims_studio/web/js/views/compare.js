@@ -5,9 +5,19 @@
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 
-const COLORS = ['#1673e6', '#e05a2b', '#1b9e5a', '#9b59b6', '#c9a227', '#00838f', '#d6336c', '#5c6f82'];
+// One colour per accepted sample (MAX_SAMPLES). The first eight are the
+// original palette; the rest were added by maximising the CIEDE2000 distance
+// to every colour already in the list, so no two samples share a line colour.
+const COLORS = [
+  '#1673e6', '#e05a2b', '#1b9e5a', '#9b59b6', '#c9a227', '#00838f', '#d6336c', '#5c6f82',
+  '#654522', '#4f6228', '#a11212', '#6b2d5c', '#3d3d3d', '#7a9a01', '#e377c2', '#4bacc6',
+];
 const MAX_SAMPLES = 16;
 const MAX_IONS = 10;
+
+export function sampleColor(index) {
+  return COLORS[index % COLORS.length];
+}
 
 const state = {
   pathsText: '',
@@ -21,7 +31,10 @@ const state = {
   activeIon: '',
   scale: 'fraction',
   running: false,
+  // The server job outlives this view: both ids survive unmount so that the
+  // next mount adopts the running job instead of losing or duplicating it.
   jobId: null,
+  resultId: null,
   message: '',
   error: '',
   contextLoaded: false,
@@ -136,7 +149,9 @@ export function mount(container) {
     renderIonChoices();
     renderResult();
   }
-  if (!state.result) restoreLatest();
+  if (state.jobId) trackComparison(null);
+  else if (state.running) setRunning(true); // the submission is still in flight
+  else if (!state.result) restoreLatest();
 }
 
 export function unmount() {
@@ -144,8 +159,8 @@ export function unmount() {
   controller = null;
   observer?.disconnect();
   observer = null;
-  state.running = false;
-  state.jobId = null;
+  // Aborting the wait does not cancel the server job, so jobId, resultId and
+  // running are kept: the next mount re-attaches to the same job.
   if (viewEl) { viewEl.remove(); viewEl = null; }
 }
 
@@ -310,15 +325,34 @@ async function runComparison() {
   const problem = validateComparisonInput(paths, ions);
   if (problem) { showError(t(problem)); return; }
   showError('');
-  controller?.abort();
+  await trackComparison({ paths, ions });
+}
+
+// Submit a comparison (body given) or adopt the server job an earlier mount
+// left running (body null), wait for it and render its result. Unmounting
+// aborts only this wait; the ids then stay in state for the next mount.
+async function trackComparison(body) {
   controller = new AbortController();
   const { signal } = controller;
   setRunning(true);
   setStatus(t('compare.running'));
+  let outcome = 'failed';
+  let failure = null;
   try {
-    const submitted = await api.compareSamples({ paths, ions }, { signal });
-    state.jobId = submitted.job_id;
-    const job = await api.watchJob(submitted.job_id, {
+    if (body) {
+      // Deliberately not tied to signal: the request may already have created
+      // the job on the server, and dropping its id would orphan that job.
+      const submitted = await api.compareSamples(body);
+      state.jobId = submitted.job_id;
+      state.resultId = submitted.result_id;
+      if (signal.aborted) {
+        // Left during the submission. A view that remounted before the id was
+        // known could not adopt the job, so hand it over to that view now.
+        if (viewEl) await trackComparison(null);
+        return;
+      }
+    }
+    const job = await api.watchJob(state.jobId, {
       signal,
       onProgress: (payload) => {
         if (!viewEl || signal.aborted) return;
@@ -326,22 +360,34 @@ async function runComparison() {
         setStatus(`${t('compare.running')} ${pct}%`);
       },
     });
-    if (!viewEl || signal.aborted) return;
-    if (job.status === 'cancelled') { setStatus(t('compare.cancelled')); return; }
-    if (job.status !== 'succeeded') throw new Error(job.error || t('compare.failed'));
-    const payload = await api.comparisonResult(submitted.result_id, { signal });
-    if (!viewEl || signal.aborted) return;
-    state.result = payload;
-    state.activeIon = payload.ions?.[0]?.label || '';
-    setStatus(t('compare.done'));
-    renderResult();
+    if (job.status === 'cancelled') outcome = 'cancelled';
+    else if (job.status !== 'succeeded') throw new Error(job.error || t('compare.failed'));
+    else {
+      const payload = await api.comparisonResult(state.resultId, { signal });
+      state.result = payload;
+      state.activeIon = payload.ions?.[0]?.label || '';
+      outcome = 'done';
+    }
   } catch (error) {
-    if (error?.name === 'AbortError' || signal.aborted) return;
-    if (viewEl) showError(error.message || t('compare.failed'));
-  } finally {
-    if (viewEl && controller && controller.signal === signal) setRunning(false);
-    state.jobId = null;
+    // AbortError: the wait was aborted by unmount. Keep the ids so the next
+    // mount re-attaches; the server job itself was not cancelled. The
+    // submission is not tied to the signal, so its failures are never this.
+    if (error?.name === 'AbortError') return;
+    // Left with a job id already known: the next mount adopts that job.
+    if (signal.aborted && state.jobId) return;
+    failure = error;
   }
+  // The job reached a terminal state or is unknown to the server: release it.
+  state.jobId = null;
+  state.resultId = null;
+  // Not aborted means no newer run can own the view; the controller is null
+  // only because the view was unmounted meanwhile (e.g. the submission failed).
+  if (controller && controller.signal !== signal) return;
+  setRunning(false);
+  if (!viewEl) return;
+  if (outcome === 'failed') showError(failure.message || t('compare.failed'));
+  else if (outcome === 'cancelled') setStatus(t('compare.cancelled'));
+  else { setStatus(t('compare.done')); renderResult(); }
 }
 
 async function cancelComparison() {
@@ -432,7 +478,7 @@ function renderLegend(result) {
   const host = viewEl.querySelector('#compare-legend');
   host.innerHTML = (result.samples || []).map((sample, index) => `
     <span class="compare-legend-item">
-      <i style="background:${COLORS[index % COLORS.length]}"></i>${escapeHtml(sample.name)}
+      <i style="background:${sampleColor(index)}"></i>${escapeHtml(sample.name)}
     </span>`).join('');
 }
 
@@ -516,7 +562,7 @@ function drawChart() {
 
   seriesList.forEach((values, index) => {
     if (!values.length) return;
-    ctx.strokeStyle = COLORS[index % COLORS.length];
+    ctx.strokeStyle = sampleColor(index);
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     values.forEach((value, cycle) => {
