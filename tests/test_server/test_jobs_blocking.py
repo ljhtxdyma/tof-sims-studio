@@ -1,6 +1,7 @@
 """Blocking jobs (an uninterruptible call) must still cancel and must not starve."""
 from __future__ import annotations
 
+import threading
 import time
 from threading import Event
 
@@ -63,3 +64,46 @@ def test_blocking_jobs_do_not_occupy_the_shared_pool():
     release.set()
     manager.wait(blocking_id, timeout=5)
     assert manager.get(blocking_id)["result"] == "slow"
+
+
+def test_blocking_job_cancelled_while_waiting_for_a_worker_never_starts_the_call():
+    manager = JobManager(max_workers=2, blocking_workers=1)
+    occupying_started, release = Event(), Event()
+    calls = []
+
+    def occupying_call(progress, cancel):
+        calls.append("occupying")
+        occupying_started.set()
+        release.wait(5)
+        return "occupying"
+
+    def queued_call(progress, cancel):
+        calls.append("queued")
+        return "queued"
+
+    occupying = manager.submit("llm", occupying_call, blocking=True)
+    # The only blocking worker is taken before the second job exists, so that
+    # job can only queue behind the first call.
+    assert occupying_started.wait(2)
+    queued = manager.submit("llm", queued_call, blocking=True)
+    # ... and the shared pool has already claimed it, which is the window in
+    # which a cancel no longer removes the pending call.
+    deadline = time.monotonic() + 5.0
+    while queued in manager._pending_functions and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert queued not in manager._pending_functions
+
+    manager.cancel(queued)
+    release.set()
+    manager.wait(occupying, timeout=5)
+    manager.wait(queued, timeout=5)
+
+    assert manager.get(queued)["status"] == "cancelled"
+    # A call that was started despite the cancel runs on its own thread; let any
+    # such thread finish before judging whether the call was prevented.
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline and any(
+        thread.name.startswith("webjob-call-") for thread in threading.enumerate()
+    ):
+        time.sleep(0.01)
+    assert calls == ["occupying"]

@@ -160,9 +160,9 @@ class JobManager:
             return cancel_event.is_set()
 
         if blocking:
-            # The claim above already decided that this job runs, so a cancel
-            # arriving now cannot prevent the call. Hand the uninterruptible
-            # work to the blocking pool and free this worker immediately.
+            # Hand the uninterruptible work to the blocking pool and free this
+            # worker immediately. A cancel arriving before that pool starts the
+            # call still prevents it (_run_blocking checks the flag first).
             try:
                 self._blocking_pool.submit(
                     self._execute, job_id, fn, progress, cancel, cancel_event, True
@@ -248,6 +248,10 @@ class JobManager:
             except BaseException as exc:  # re-raised on the job thread below
                 outcome["error"] = exc
 
+        # A cancel that arrived while this job waited for a blocking worker
+        # (after the shared pool claimed it) must still prevent the call.
+        if cancel_event.is_set():
+            raise AnalysisCancelled()
         thread = threading.Thread(
             target=target, daemon=True, name=f"webjob-call-{job_id}"
         )
