@@ -150,8 +150,11 @@ export function mount(container) {
     renderResult();
   }
   if (state.jobId) trackComparison(null);
-  else if (state.running) setRunning(true); // the submission is still in flight
-  else if (!state.result) restoreLatest();
+  else if (!state.result && !state.running) restoreLatest();
+  // The run state and the last outcome outlive the view, as the result does.
+  setRunning(state.running);
+  setStatus(state.message);
+  showError(state.error);
 }
 
 export function unmount() {
@@ -314,7 +317,8 @@ function setRunning(running) {
   state.running = running;
   if (!viewEl) return;
   viewEl.querySelector('#compare-run').disabled = running;
-  viewEl.querySelector('#compare-cancel').hidden = !running;
+  // Cancel needs a job id, which a submission in flight does not have yet.
+  viewEl.querySelector('#compare-cancel').hidden = !running || !state.jobId;
 }
 
 async function runComparison() {
@@ -345,6 +349,8 @@ async function trackComparison(body) {
       const submitted = await api.compareSamples(body);
       state.jobId = submitted.job_id;
       state.resultId = submitted.result_id;
+      // The job can be cancelled from now on, whatever view is mounted.
+      setRunning(true);
       if (signal.aborted) {
         // Left during the submission. A view that remounted before the id was
         // known could not adopt the job, so hand it over to that view now.
@@ -364,6 +370,9 @@ async function trackComparison(body) {
     else if (job.status !== 'succeeded') throw new Error(job.error || t('compare.failed'));
     else {
       const payload = await api.comparisonResult(state.resultId, { signal });
+      // A transport may answer before it sees the abort. An aborted run never
+      // touches the shared state: the mounted adoption reads this result itself.
+      if (signal.aborted) return;
       state.result = payload;
       state.activeIon = payload.ions?.[0]?.label || '';
       outcome = 'done';
@@ -377,17 +386,18 @@ async function trackComparison(body) {
     if (signal.aborted && state.jobId) return;
     failure = error;
   }
+  // A newer run owns the view: releasing its job is not this run's to do.
+  if (controller && controller.signal !== signal) return;
   // The job reached a terminal state or is unknown to the server: release it.
+  // The controller is null only because the view was unmounted meanwhile
+  // (e.g. the submission failed); the outcome is then kept for the next mount.
   state.jobId = null;
   state.resultId = null;
-  // Not aborted means no newer run can own the view; the controller is null
-  // only because the view was unmounted meanwhile (e.g. the submission failed).
-  if (controller && controller.signal !== signal) return;
   setRunning(false);
-  if (!viewEl) return;
-  if (outcome === 'failed') showError(failure.message || t('compare.failed'));
+  if (outcome === 'failed') { setStatus(''); showError(failure.message || t('compare.failed')); }
   else if (outcome === 'cancelled') setStatus(t('compare.cancelled'));
-  else { setStatus(t('compare.done')); renderResult(); }
+  else setStatus(t('compare.done'));
+  if (viewEl && outcome === 'done') renderResult();
 }
 
 async function cancelComparison() {

@@ -206,3 +206,85 @@ test('a failed comparison after a tab switch shows the server error and allows a
   assert.equal(f.el('#compare-run').disabled, false);
   f.view.unmount();
 });
+
+test('a result read that answers after unmount does not strip the ids the next adoption needs', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush(); await f.answer(0, 'job-1', 'res-1');
+  f.watches[0].resolve({ status: 'succeeded' }); await flush();
+  const firstRead = f.results.at(-1);
+  assert.equal(firstRead.id, 'res-1');
+  f.remount(); await flush();
+  // The old read finishes although its view is gone: a transport may answer
+  // before it sees the abort. The stale run must not touch the shared state.
+  firstRead.resolve(resultPayload('stale')); await flush();
+  f.watches[1].resolve({ status: 'succeeded' }); await flush();
+  assert.equal(f.results.at(-1).id, 'res-1', 'the adoption reads by its own id, never as "latest"');
+  f.results.at(-1).resolve(resultPayload('adopted')); await running; await flush();
+  assert.match(f.el('#compare-table').textContent, /sample-adopted/);
+  assert.equal(f.el('#compare-run').disabled, false);
+  f.view.unmount();
+});
+
+test('a submission that fails while the tab is hidden reports the error on return', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush();
+  f.view.unmount(); // gone when the submission fails
+  f.submissions[0].reject(new Error('File not found: b.raw')); await running; await flush();
+  f.view.mount(f.container); await flush();
+  assert.equal(f.el('#compare-run').disabled, false);
+  assert.equal(f.el('#compare-error').hidden, false);
+  assert.equal(f.el('#compare-error').textContent, 'File not found: b.raw');
+  assert.equal(f.el('#compare-status').textContent, '', 'a failed run is no longer "running"');
+  f.view.unmount();
+});
+
+test('returning while the submission is still in flight shows it as running, with no job to cancel yet', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush();
+  f.remount(); await flush();
+  assert.equal(f.el('#compare-status').textContent, 'compare.running');
+  assert.equal(f.el('#compare-cancel').hidden, true, 'there is no job id to cancel yet');
+  await f.answer(0, 'job-1');
+  assert.equal(f.el('#compare-cancel').hidden, false, 'the job can be cancelled as soon as its id is known');
+  f.watches.at(-1).resolve({ status: 'cancelled' }); await running; await flush();
+  f.view.unmount();
+});
+
+test('a completed run keeps its status across a tab switch', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush(); await f.answer(0, 'job-1'); await f.complete('done'); await running;
+  assert.equal(f.el('#compare-status').textContent, 'compare.done');
+  f.remount(); await flush();
+  assert.equal(f.el('#compare-status').textContent, 'compare.done');
+  assert.equal(f.el('#compare-run').disabled, false);
+  f.view.unmount();
+});
+
+test('Cancel stays hidden until the server has accepted the job', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush();
+  assert.equal(f.el('#compare-run').disabled, true);
+  assert.equal(f.el('#compare-cancel').hidden, true, 'the submission has no job to cancel yet');
+  await f.answer(0, 'job-1');
+  assert.equal(f.el('#compare-cancel').hidden, false, 'the job can be cancelled as soon as its id is known');
+  f.watches.at(-1).resolve({ status: 'cancelled' }); await running; await flush();
+  assert.equal(f.el('#compare-cancel').hidden, true);
+  f.view.unmount();
+});
+
+test('a result read that answers after unmount is not left behind by an adoption that fails', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush(); await f.answer(0, 'job-1', 'res-1');
+  f.watches[0].resolve({ status: 'succeeded' }); await flush();
+  const lateRead = f.results.at(-1);
+  f.remount(); await flush();
+  lateRead.resolve(resultPayload('stale')); await flush();
+  // The server forgot the job meanwhile (e.g. it was restarted).
+  f.watches[1].reject(new Error('Unknown job')); await running; await flush();
+  assert.equal(f.el('#compare-error').textContent, 'Unknown job');
+  assert.equal(f.el('#compare-run').disabled, false);
+  f.remount(); await flush();
+  assert.equal(f.el('#compare-error').textContent, 'Unknown job');
+  assert.equal(f.el('#compare-table').textContent, '', 'the abandoned read left no result behind');
+  f.view.unmount();
+});
