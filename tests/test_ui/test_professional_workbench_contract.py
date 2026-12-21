@@ -290,7 +290,7 @@ def test_spectrum_export_failure_is_contained_in_the_ui(monkeypatch, tmp_path):
     window._spec_intensity = np.array([3.0, 4.0])
     unavailable = tmp_path / "missing" / "spectrum.csv"
     monkeypatch.setattr(
-        "tof_sims_studio.ui.main_window.QFileDialog.getSaveFileName",
+        "tof_sims_studio.ui.export_handlers.QFileDialog.getSaveFileName",
         lambda *_args, **_kwargs: (str(unavailable), "CSV"),
     )
 
@@ -314,7 +314,7 @@ def test_spectrum_export_writes_provenance_sidecar_and_result_record(
     }
     target = tmp_path / "spectrum.csv"
     monkeypatch.setattr(
-        "tof_sims_studio.ui.main_window.QFileDialog.getSaveFileName",
+        "tof_sims_studio.ui.export_handlers.QFileDialog.getSaveFileName",
         lambda *_args, **_kwargs: (str(target), "CSV"),
     )
 

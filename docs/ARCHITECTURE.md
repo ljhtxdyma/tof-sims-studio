@@ -22,7 +22,7 @@ tof_sims_studio/
                  软件立方体渲染器（cube_render，无 Qt/GL）
   server/        Web 后端（FastAPI，Qt-free）：任务 API 与 SSE
   web/           无构建浏览器前端（ES Modules + canvas 2D + WebGL2）
-  ui/            Qt 工作台、7 个视图、双语、8 个 Mixin
+  ui/            Qt 工作台、7 个视图、双语、11 个 Mixin
   workers/       可取消、带代际隔离的后台任务（7 个 worker）
   profiling.py   RAW 流式性能剖析（cProfile + wall-clock）
 ```
