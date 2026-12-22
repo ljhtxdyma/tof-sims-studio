@@ -14,8 +14,9 @@ Usage (from the repository root)::
 
 The JSON summary and pytest log go to a fresh
 ``.validation/scientific_gate_<UTC>/`` directory. Missing assets are reported
-before any test runs; exit codes: 0 pass, 1 test failure/skip violation,
-2 missing real-data assets, 3 tool/environment error. ``--collect-only`` only
+before any test runs; exit codes: 0 pass, 1 failed tests, a skip violation or
+any other non-zero pytest exit (a failed collection included), 2 missing
+real-data assets, 3 tool/environment error. ``--collect-only`` only
 lists the slow tests: it exits 0 and records the status ``collected``, which is
 not a gate result.
 """
