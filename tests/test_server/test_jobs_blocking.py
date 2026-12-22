@@ -5,6 +5,8 @@ import threading
 import time
 from threading import Event
 
+import pytest
+
 from tof_sims_studio.server.jobs import JobManager
 
 
@@ -107,3 +109,43 @@ def test_blocking_job_cancelled_while_waiting_for_a_worker_never_starts_the_call
     ):
         time.sleep(0.01)
     assert calls == ["occupying"]
+
+
+def test_blocking_job_cancelled_as_the_call_ends_is_never_recorded_as_succeeded():
+    # The watcher polls the cancel flag only between joins. A cancel recorded
+    # while the call is still running used to be missed whenever the call then
+    # returned during that join: the outcome was read and the job recorded as
+    # succeeded with a result, unlike the same cancel on a slower call.
+    manager = JobManager()
+    submitted = {}
+
+    def call(progress, cancel):
+        manager.cancel(submitted["id"])
+        return "finished anyway"
+
+    submitted["id"] = manager.submit("llm", call, blocking=True)
+    manager.wait(submitted["id"], timeout=5)
+
+    job = manager.get(submitted["id"])
+    assert job["status"] == "cancelled"
+    assert job["result"] is None
+    assert '"cancelled"' in list(manager.events(submitted["id"]))[-1]
+
+
+@pytest.mark.parametrize("blocking", [False, True])
+def test_base_exception_from_a_job_records_failure_instead_of_staying_running(blocking):
+    # SystemExit is not an Exception. It used to escape the job thread, so no
+    # terminal state was ever recorded: wait() hung until its timeout and the
+    # event stream never ended.
+    def exiting_call(progress, cancel):
+        raise SystemExit("model exited")
+
+    manager = JobManager()
+    job_id = manager.submit("llm", exiting_call, blocking=blocking)
+    manager.wait(job_id, timeout=5)
+
+    job = manager.get(job_id)
+    assert job["status"] == "failed"
+    assert job["result"] is None
+    assert "SystemExit" in job["error"] and "model exited" in job["error"]
+    assert '"failed"' in list(manager.events(job_id))[-1]

@@ -197,9 +197,14 @@ class JobManager:
                 self._prune_locked()
                 self._condition.notify_all()
             return
-        except Exception as exc:
+        except BaseException as exc:
+            # Not only Exception: a call that raises SystemExit must not leave
+            # a record that never leaves "running" (wait() would hang and the
+            # event stream would never end).
             message = str(exc)
             error_type = type(exc).__name__
+            if not isinstance(exc, Exception):
+                message = f"{error_type}: {message}" if message.strip() else error_type
             error = message if message.strip() else error_type
             with self._condition:
                 self._jobs[job_id]["status"] = "failed"
@@ -223,10 +228,20 @@ class JobManager:
             )
             return
         with self._condition:
-            self._jobs[job_id]["status"] = "succeeded"
-            self._jobs[job_id]["result"] = result
-            self._jobs[job_id]["progress"] = 1.0
-            self._emit(job_id, {"event": "succeeded"})
+            job = self._jobs[job_id]
+            # A blocking call cannot check the cancel flag itself, so a cancel
+            # recorded before the terminal state wins even when the watcher read
+            # the outcome in the same instant (it polls the flag only between
+            # joins). Checked under the lock that cancel() needs, so the same
+            # cancel cannot end as "cancelled" or "succeeded" depending on timing.
+            if blocking and cancel_event.is_set():
+                job["status"] = "cancelled"
+                self._emit(job_id, {"event": "cancelled"})
+            else:
+                job["status"] = "succeeded"
+                job["result"] = result
+                job["progress"] = 1.0
+                self._emit(job_id, {"event": "succeeded"})
             self._completed_at[job_id] = time.monotonic()
             self._prune_locked()
             self._condition.notify_all()
