@@ -6,11 +6,12 @@ import { api } from '../api.js';
 import { t } from '../i18n.js';
 
 // One colour per accepted sample (MAX_SAMPLES). The first eight are the
-// original palette; the rest were added by maximising the CIEDE2000 distance
-// to every colour already in the list, so no two samples share a line colour.
+// original palette, with the gold darkened; every colour keeps at least 3:1
+// contrast on the chart background. The last eight were chosen among colours
+// of similar weight to stay far from every colour already in the list.
 const COLORS = [
-  '#1673e6', '#e05a2b', '#1b9e5a', '#9b59b6', '#c9a227', '#00838f', '#d6336c', '#5c6f82',
-  '#654522', '#4f6228', '#a11212', '#6b2d5c', '#3d3d3d', '#7a9a01', '#e377c2', '#4bacc6',
+  '#1673e6', '#e05a2b', '#1b9e5a', '#9b59b6', '#af8700', '#00838f', '#d6336c', '#5c6f82',
+  '#4b4b23', '#822d1e', '#1900f0', '#8c5505', '#00694b', '#643c5a', '#697d0f', '#af7d96',
 ];
 const MAX_SAMPLES = 16;
 const MAX_IONS = 10;
@@ -35,8 +36,10 @@ const state = {
   // next mount adopts the running job instead of losing or duplicating it.
   jobId: null,
   resultId: null,
-  message: '',
-  error: '',
+  // Status and error keep a key, or the server's own text, rather than a
+  // translated string: the shell re-mounts the view on a language change.
+  status: null,
+  error: null,
   contextLoaded: false,
 };
 
@@ -153,7 +156,7 @@ export function mount(container) {
   else if (!state.result && !state.running) restoreLatest();
   // The run state and the last outcome outlive the view, as the result does.
   setRunning(state.running);
-  setStatus(state.message);
+  setStatus(state.status);
   showError(state.error);
 }
 
@@ -178,7 +181,7 @@ async function loadContext() {
     state.contextLoaded = true;
     if (viewEl) { renderIonChoices(); renderResult(); }
   } catch (error) {
-    if (viewEl) showError(error.message);
+    if (viewEl) showError({ text: error.message });
   }
 }
 
@@ -245,8 +248,7 @@ async function scanDirectory() {
   const input = viewEl.querySelector('#compare-dir');
   const dir = input.value.trim();
   state.dirPath = dir;
-  state.error = '';
-  showError('');
+  showError(null);
   try {
     const listing = await api.fs(dir || undefined);
     state.dirPath = listing.path || dir;
@@ -257,7 +259,7 @@ async function scanDirectory() {
   } catch (error) {
     state.dirFiles = [];
     renderDirList();
-    showError(error.message);
+    showError({ text: error.message });
   }
 }
 
@@ -299,18 +301,21 @@ function renderDirList() {
   });
 }
 
-function showError(message) {
-  state.error = message || '';
+function showError(error) {
+  state.error = error || null;
   if (!viewEl) return;
   const box = viewEl.querySelector('#compare-error');
   box.hidden = !state.error;
-  box.textContent = state.error;
+  // A key is the UI's own message and is translated on every render; a text
+  // is the server's and is shown as it is.
+  box.textContent = state.error?.key ? t(state.error.key) : (state.error?.text || '');
 }
 
-function setStatus(message) {
-  state.message = message || '';
+function setStatus(status) {
+  state.status = status || null;
   if (!viewEl) return;
-  viewEl.querySelector('#compare-status').textContent = state.message;
+  const { key, pct } = state.status || {};
+  viewEl.querySelector('#compare-status').textContent = key ? t(key) + (pct == null ? '' : ` ${pct}%`) : '';
 }
 
 function setRunning(running) {
@@ -327,8 +332,8 @@ async function runComparison() {
   state.pathsText = paths.join('\n');
   const ions = [...state.selectedIons];
   const problem = validateComparisonInput(paths, ions);
-  if (problem) { showError(t(problem)); return; }
-  showError('');
+  if (problem) { showError({ key: problem }); return; }
+  showError(null);
   await trackComparison({ paths, ions });
 }
 
@@ -339,7 +344,7 @@ async function trackComparison(body) {
   controller = new AbortController();
   const { signal } = controller;
   setRunning(true);
-  setStatus(t('compare.running'));
+  setStatus({ key: 'compare.running' });
   let outcome = 'failed';
   let failure = null;
   try {
@@ -363,11 +368,11 @@ async function trackComparison(body) {
       onProgress: (payload) => {
         if (!viewEl || signal.aborted) return;
         const pct = Math.round(Number(payload?.progress || 0) * 100);
-        setStatus(`${t('compare.running')} ${pct}%`);
+        setStatus({ key: 'compare.running', pct });
       },
     });
     if (job.status === 'cancelled') outcome = 'cancelled';
-    else if (job.status !== 'succeeded') throw new Error(job.error || t('compare.failed'));
+    else if (job.status !== 'succeeded') throw new Error(job.error || '');
     else {
       const payload = await api.comparisonResult(state.resultId, { signal });
       // A transport may answer before it sees the abort. An aborted run never
@@ -384,7 +389,9 @@ async function trackComparison(body) {
     if (error?.name === 'AbortError') return;
     // Left with a job id already known: the next mount adopts that job.
     if (signal.aborted && state.jobId) return;
-    failure = error;
+    // Without a reason from the server, the text is the UI's own. A rejection
+    // may carry a value without properties, which must not keep the run alive.
+    failure = error?.message ? { text: error.message } : { key: 'compare.failed' };
   }
   // A newer run owns the view: releasing its job is not this run's to do.
   if (controller && controller.signal !== signal) return;
@@ -394,20 +401,23 @@ async function trackComparison(body) {
   state.jobId = null;
   state.resultId = null;
   setRunning(false);
-  if (outcome === 'failed') { setStatus(''); showError(failure.message || t('compare.failed')); }
-  else if (outcome === 'cancelled') setStatus(t('compare.cancelled'));
-  else setStatus(t('compare.done'));
+  if (outcome === 'failed') { setStatus(null); showError(failure); }
+  else {
+    // An error shown during the run (a failed cancel request) no longer applies.
+    setStatus({ key: outcome === 'cancelled' ? 'compare.cancelled' : 'compare.done' });
+    showError(null);
+  }
   if (viewEl && outcome === 'done') renderResult();
 }
 
 async function cancelComparison() {
   const jobId = state.jobId;
   if (!jobId) return;
-  setStatus(t('compare.cancelling'));
+  setStatus({ key: 'compare.cancelling' });
   try {
     await api.cancelJob(jobId);
   } catch (error) {
-    if (viewEl) showError(error.message);
+    if (viewEl) showError({ text: error.message });
   }
 }
 
@@ -476,9 +486,9 @@ function renderTable(result) {
     </tr></thead>`;
   const rows = (result.samples || []).map((sample) => `<tr>
       <td title="${escapeHtml(sample.path)}">${escapeHtml(sample.name)}</td>
-      <td class="num">${sample.n_cycles}</td>
+      <td class="num">${escapeHtml(sample.n_cycles)}</td>
       <td class="num">${formatRms(sample.calibration?.rms_residual_ppm)}</td>
-      <td class="num">${sample.calibration?.n_fit_peaks ?? '—'}</td>
+      <td class="num">${escapeHtml(sample.calibration?.n_fit_peaks ?? '—')}</td>
       ${labels.map((label) => `<td class="num">${formatCount(sample.totals?.[label])}</td>`).join('')}
     </tr>`).join('');
   host.innerHTML = `${head}<tbody>${rows}</tbody>`;

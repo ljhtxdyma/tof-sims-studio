@@ -32,6 +32,10 @@ const resultPayload = (tag) => ({
 // reach the server job, which keeps running exactly as in the browser.
 async function fixture() {
   const contexts = [], submissions = [], watches = [], results = [], cancelled = [];
+  // Translations a test may switch while the view is unmounted, as the shell
+  // does on a language change.
+  const strings = {};
+  let cancelFailure = null;
   const api = {
     comparisonContext() { const gate = deferred(); contexts.push(gate); return gate.promise; },
     compareSamples(body) { const gate = deferred(); submissions.push({ body, ...gate }); return gate.promise; },
@@ -45,12 +49,12 @@ async function fixture() {
     },
     comparisonResult(id) { const gate = deferred(); results.push({ id, ...gate }); return gate.promise; },
     comparisonCsvUrl: (id) => `/api/comparison/export.csv?result_id=${id}`,
-    async cancelJob(id) { cancelled.push(id); },
+    async cancelJob(id) { cancelled.push(id); if (cancelFailure) throw cancelFailure; },
   };
   const context = vm.createContext({
     AbortController, console, window: {}, document: { createElement: (tag) => new Element(tag) },
   });
-  const mocks = { '../api.js': { api }, '../i18n.js': { t: (key) => key } };
+  const mocks = { '../api.js': { api }, '../i18n.js': { t: (key) => strings[key] ?? key } };
   const module = new vm.SourceTextModule(
     await readFile(new URL('../../tof_sims_studio/web/js/views/compare.js', import.meta.url), 'utf8'),
     { context },
@@ -66,7 +70,8 @@ async function fixture() {
   module.namespace.mount(container);
   contexts[0].resolve(CONTEXT); await flush();
   return {
-    submissions, watches, results, cancelled, container, view: module.namespace,
+    submissions, watches, results, cancelled, container, view: module.namespace, strings,
+    failCancel(error) { cancelFailure = error; },
     el: (selector) => container.querySelector(selector),
     // Same unmount + host clear + mount sequence the shell runs for a tab switch.
     remount() { this.view.unmount(); container.innerHTML = ''; this.view.mount(container); },
@@ -286,5 +291,72 @@ test('a result read that answers after unmount is not left behind by an adoption
   f.remount(); await flush();
   assert.equal(f.el('#compare-error').textContent, 'Unknown job');
   assert.equal(f.el('#compare-table').textContent, '', 'the abandoned read left no result behind');
+  f.view.unmount();
+});
+
+test('the status and the error are shown in the current language after a language switch', async () => {
+  // The shell re-mounts the view when the language changes.
+  const done = await fixture();
+  const running = done.start(); await flush(); await done.answer(0, 'job-1'); await done.complete('done'); await running;
+  done.strings['compare.done'] = 'Done';
+  done.remount(); await flush();
+  assert.equal(done.el('#compare-status').textContent, 'Done');
+  done.view.unmount();
+
+  const failed = await fixture();
+  const failing = failed.start(); await flush(); await failed.answer(0, 'job-1');
+  // The server named no reason: the text is the UI's own and has to translate.
+  failed.watches.at(-1).resolve({ status: 'failed' }); await failing; await flush();
+  assert.equal(failed.el('#compare-error').textContent, 'compare.failed');
+  failed.strings['compare.failed'] = 'Comparison failed';
+  failed.remount(); await flush();
+  assert.equal(failed.el('#compare-error').textContent, 'Comparison failed');
+  failed.view.unmount();
+
+  const invalid = await fixture();
+  invalid.el('#compare-paths').value = 'only-one.raw';
+  await invalid.el('#compare-run').fire('click');
+  const key = invalid.el('#compare-error').textContent;
+  invalid.strings[key] = 'Two paths needed';
+  invalid.remount(); await flush();
+  assert.equal(invalid.el('#compare-error').textContent, 'Two paths needed');
+  invalid.view.unmount();
+});
+
+test('a failed cancel request does not leave its error behind once the run ends', async () => {
+  const f = await fixture();
+  f.failCancel(new Error('job vanished'));
+  const running = f.start(); await flush(); await f.answer(0, 'job-1');
+  await f.el('#compare-cancel').fire('click');
+  assert.equal(f.el('#compare-error').textContent, 'job vanished');
+  await f.complete('done'); await running;
+  assert.equal(f.el('#compare-status').textContent, 'compare.done');
+  assert.equal(f.el('#compare-error').hidden, true, 'the cancel error no longer applies to a finished run');
+  f.view.unmount();
+});
+
+test('a failure that is not an Error still ends the run with the generic message', async () => {
+  // A rejection may carry anything. The run must not stay "running" because
+  // the handler itself failed on a value that has no properties.
+  const f = await fixture();
+  const running = f.start(); await flush();
+  f.submissions[0].reject(null);
+  await running; await flush();
+  assert.equal(f.el('#compare-run').disabled, false);
+  assert.equal(f.el('#compare-status').textContent, '');
+  assert.equal(f.el('#compare-error').textContent, 'compare.failed');
+  f.view.unmount();
+});
+
+test('markup in the count fields of a result is rendered as text', async () => {
+  const f = await fixture();
+  const running = f.start(); await flush(); await f.answer(0, 'job-1');
+  f.watches.at(-1).resolve({ status: 'succeeded' }); await flush();
+  const payload = resultPayload('counts');
+  payload.samples[0].n_cycles = '<b>3</b>';
+  payload.samples[0].calibration.n_fit_peaks = '<i>9</i>';
+  f.results.at(-1).resolve(payload); await running; await flush();
+  assert.doesNotMatch(f.el('#compare-table').innerHTML, /<[bi]>/);
+  assert.match(f.el('#compare-table').innerHTML, /&lt;b&gt;3&lt;\/b&gt;/);
   f.view.unmount();
 });
