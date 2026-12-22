@@ -14,8 +14,11 @@ Usage (from the repository root)::
 
 The JSON summary and pytest log go to a fresh
 ``.validation/scientific_gate_<UTC>/`` directory. Missing assets are reported
-before any test runs; exit codes: 0 pass, 1 test failure/skip violation,
-2 missing real-data assets, 3 tool/environment error.
+before any test runs; exit codes: 0 pass, 1 failed tests, a skip violation or
+any other non-zero pytest exit (a failed collection included), 2 missing
+real-data assets, 3 tool/environment error. ``--collect-only`` only
+lists the slow tests: it exits 0 and records the status ``collected``, which is
+not a gate result.
 """
 from __future__ import annotations
 
@@ -156,10 +159,12 @@ def main(argv: list[str] | None = None) -> int:
 
     log_path.write_text(completed.stdout, encoding="utf-8")
     counts = parse_pytest_summary(completed.stdout)
+    # --collect-only lists tests without running any, so it can never be a pass.
+    collected_only = args.collect_only and completed.returncode == 0
     skipped = counts["skipped"] if not args.collect_only else 0
     passed = completed.returncode == 0 and (args.allow_skipped or skipped == 0)
     payload = {
-        "status": "passed" if passed else "failed",
+        "status": "collected" if collected_only else "passed" if passed else "failed",
         "timestamp": stamp,
         "repo_root": str(repo_root),
         "command": command,
@@ -182,6 +187,12 @@ def main(argv: list[str] | None = None) -> int:
             "Provide the missing assets or pass --allow-skipped with a recorded reason."
         )
         return 1
+    if collected_only:
+        print(
+            "Slow tests listed only (--collect-only): nothing was run and this is "
+            f"not a gate result. Summary: {output_dir / 'summary.json'}"
+        )
+        return 0
     print(
         f"Scientific gate passed ({counts['passed']} passed, {skipped} skipped). "
         f"Summary: {output_dir / 'summary.json'}"

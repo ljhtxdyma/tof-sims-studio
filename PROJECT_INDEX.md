@@ -71,7 +71,7 @@ an open-source license. Local evidence and real data require separate transfer.
 | `docs/` | Architecture, workflow, status, forensics docs. | Yes |
 | `scripts/` | Quality gate, runtime setup, batch export, smoke. | Yes |
 | `RAWHeaderViewer/` | Standalone zero-dependency RAW header CLI (portable). | No |
-| `cross-section/` | Track only `CROSS_SECTION_METHOD.md`, `phi_cross_section_reference.py` and `测试预期.txt`; local RAW, tools and reports remain ignored. | Only for validation |
+| `cross-section/` | Track only `CROSS_SECTION_METHOD.md`, `phi_cross_section_reference.py` and `测试预期.txt`; the method document and reference script are maintained method files, the local RAW, tools and reports remain ignored. | Method files; data for validation only |
 | `Examples/` | Local PHI RAW + TOF-DR reference exports (~2000 files). | Only for validation |
 | `reference_exports/` | Reference export notes. | Only for validation |
 | `reference/` | PHI vendor snapshot (Database/Bin/...) + old reference projects; read-only, see `reference/README.md`. | No |

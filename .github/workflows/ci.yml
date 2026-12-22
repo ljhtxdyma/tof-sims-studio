@@ -149,13 +149,18 @@ jobs:
     # private Examples/ and cross-section/raw/ assets, which are not in Git.
     # The GitHub-hosted test job therefore runs quality.ps1 -SkipSlow and
     # skips all 36 slow tests. Dispatch this job manually on a self-hosted
-    # Windows runner labelled tof-sims-data that has the local assets; see
-    # scripts/README.md and CONTRIBUTING.md.
+    # Windows runner labelled tof-sims-data. Prepare that runner once by
+    # copying Examples/ and cross-section/raw/ into its checkout directory
+    # (_work/<repo>/<repo>); see scripts/README.md and CONTRIBUTING.md.
     if: github.event_name == 'workflow_dispatch'
     runs-on: [self-hosted, windows, tof-sims-data]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The default clean step runs `git clean -ffdx`, which would delete
+          # the untracked real-data assets placed in the runner checkout.
+          clean: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

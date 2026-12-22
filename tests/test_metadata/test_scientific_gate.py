@@ -78,3 +78,36 @@ def test_all_passed_returns_zero_and_records_counts(tmp_path, monkeypatch):
     assert summary["status"] == "passed"
     assert summary["counts"]["passed"] == 35
     assert (output / "pytest.log").read_text(encoding="utf-8") == "35 passed in 12.00s\n"
+
+
+def test_collect_only_never_records_a_gate_pass(tmp_path, monkeypatch):
+    root = _fake_repo(tmp_path / "repo")
+    monkeypatch.setattr(
+        scientific_gate.subprocess, "run",
+        lambda *a, **k: SimpleNamespace(
+            returncode=0, stdout="35/3198 tests collected (3163 deselected) in 7.46s\n",
+        ),
+    )
+    output = tmp_path / "out"
+    assert scientific_gate.main([
+        "--repo-root", str(root), "--output-dir", str(output), "--collect-only",
+    ]) == 0
+    summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
+    assert summary["status"] == "collected"
+    assert summary["collect_only"] is True
+    assert "--collect-only" in summary["command"]
+    assert summary["counts"]["deselected"] == 3163
+
+
+def test_failed_collection_is_not_reported_as_collected(tmp_path, monkeypatch):
+    root = _fake_repo(tmp_path / "repo")
+    monkeypatch.setattr(
+        scientific_gate.subprocess, "run",
+        lambda *a, **k: SimpleNamespace(returncode=2, stdout="ERROR collecting test_x.py\n"),
+    )
+    output = tmp_path / "out"
+    assert scientific_gate.main([
+        "--repo-root", str(root), "--output-dir", str(output), "--collect-only",
+    ]) == 1
+    summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
+    assert summary["status"] == "failed"

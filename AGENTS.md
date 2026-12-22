@@ -25,7 +25,7 @@
 - `.venv/`、`.validation/`、`.logs/`
 - `build/`、`dist/`、egg-info、缓存
 - `Examples/`（~2000 个 RAW，验证时按明确文件读取）
-- `cross-section/`（方法文档可读；raw/ 大文件按需）
+- `cross-section/`（`CROSS_SECTION_METHOD.md`、`phi_cross_section_reference.py` 是受维护的方法文件，可读；raw/ 大文件按需只读）
 - `reference/`、`reference_exports/`
 
 这些目录包含运行环境、生成物、大型真实语料或只读参考资产。需要验证时应只读取明确的文件，禁止使用 blanket `git clean`。`RAWHeaderViewer/` 是独立零依赖工具，不属于主程序。
@@ -45,6 +45,7 @@
 - LLM 输出永远是 advisory（标 provenance），不得静默改写确定性引擎结论；LLM 报告的质量必须经确定性校验层重算。
 - 重要操作必须发布可审计的参数、结果、证据和来源。
 - 不修改或删除用户、厂商、`Examples/`、`cross-section/`、`reference/` 数据，除非用户明确指定具体资产并确认恢复路径。
+- 唯一例外是 `cross-section/CROSS_SECTION_METHOD.md` 与 `cross-section/phi_cross_section_reference.py`：它们是受维护的方法文件，参考脚本是 `pipeline/cross_section.py` 的对照基准，不是只读数据。修改必须同步方法文档与 `tests/test_analysis/test_cross_section_reference.py`，并在 PROJECT_STATUS 记录修改前后在真实 `cross-section/raw/` 样品上的逐离子计数对照（预期一致时写明一致，不一致时解释原因）。
 
 ## 正式入口
 

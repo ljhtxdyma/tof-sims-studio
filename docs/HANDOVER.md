@@ -19,6 +19,7 @@
 - **本地 LLM 顾问**：通过 LM Studio 做物种建议，质量由确定性引擎校验。历史真实模型验证使用 `qwen3.8-27b-uncensored-hauhaucs-aggressive-mtp`，不能与 §6 中的官方模型混称；该次具体回复文件未随快照保留，§9 快照内 `full_audit/llm/` 只剩 `audit_summary.md`。本次服务是否可用以 PROJECT_STATUS 最新记录为准。
 - 正式产品源码为 `tof_sims_studio/`，回归测试为 `tests/`。动态规模与测试证据以 `docs/PROJECT_STATUS.md` 为准；全目录清点使用 `scripts/workspace_inventory.py`。
 - `Examples/`（~2000 个真实 RAW + TOF-DR 参考导出）、`cross-section/`（钙钛矿深度数据 + 用户手工报告）、`reference/` 是只读验证资产，**不是**产品源码，不要索引、不要改动。
+- 例外：`cross-section/CROSS_SECTION_METHOD.md` 与 `cross-section/phi_cross_section_reference.py` 是受维护的方法文件（参考脚本是 `pipeline/cross_section.py` 的对照基准，`quality.ps1` 会 lint 它），按 `AGENTS.md`「工程边界」的流程修改并留下真实数据前后对照，不要当作只读数据绕开（2026-12-21 确认）。
 - `RAWHeaderViewer/` 是独立零依赖小工具，不属于主程序。
 
 ## 2. 30 秒跑起来

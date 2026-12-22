@@ -1,4 +1,13 @@
 // Minimal deterministic DOM boundary for view lifecycle tests.
+// Selectors are single compounds (tag, #id, .class, [attr], [attr="value"]).
+// Anything else keeps the historical behaviour so existing tests are unaffected.
+function looseMatches(element, selector) {
+  if (selector.startsWith('.')) return element.className.split(/\s+/).includes(selector.slice(1));
+  const tag = selector.match(/^[\w-]+/)?.[0];
+  if (tag && tag !== element.tag) return false;
+  return [...selector.matchAll(/\[([\w-]+)="([^"]*)"\]/g)].every(([, key, value]) => element.attrs[key] === value);
+}
+
 export class Element {
   constructor(tag = 'div', attrs = {}) {
     this.tag = tag;
@@ -43,11 +52,21 @@ export class Element {
     }
   }
   get innerHTML() { return this._html; }
+  // A canvas without a drawing context exercises the view's own "cannot draw"
+  // guard instead of throwing inside the view.
+  getContext() { return null; }
   matches(selector) {
-    if (selector.startsWith('.')) return this.className.split(/\s+/).includes(selector.slice(1));
-    const tag = selector.match(/^[\w-]+/)?.[0];
+    const simple = selector.match(/^([\w-]+)?(?:#([\w-]+))?((?:\.[\w-]+)*)((?:\[[^\]]+\])*)$/);
+    if (!simple) return looseMatches(this, selector);
+    const [, tag, id, classes, attributes] = simple;
     if (tag && tag !== this.tag) return false;
-    return [...selector.matchAll(/\[([\w-]+)="([^"]*)"\]/g)].every(([, key, value]) => this.attrs[key] === value);
+    if (id && this.attrs.id !== id) return false;
+    const names = this.className.split(/\s+/);
+    const required = classes ? classes.slice(1).split('.') : [];
+    if (!required.every((name) => names.includes(name))) return false;
+    return [...attributes.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)].every(([, key, value]) => (
+      Object.hasOwn(this.attrs, key) && (value === undefined || this.attrs[key] === value)
+    ));
   }
   querySelectorAll(selector) {
     return this.children.flatMap((child) => [...(child.matches(selector) ? [child] : []), ...child.querySelectorAll(selector)]);
